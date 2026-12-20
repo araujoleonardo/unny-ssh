@@ -6,4 +6,5 @@ tests/fixtures/openssh/runtime/
 tests/fixtures/docker-vm/.vagrant/
 .DS_Store
 .idea
+.openidea
 .vscode

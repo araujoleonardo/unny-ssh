@@ -1,4 +1,8 @@
 import { brand } from "../../ui/brand";
+import {
+  enhancePasswordInputs,
+  resetPasswordVisibility,
+} from "../../ui/password";
 import { vaultAction, safeError, resetChallenge } from "../../ipc/client";
 import type { VaultStatus, VaultRequest } from "../../ipc/contracts";
 export type VaultMode = "create" | "unlock" | "change_password" | "reset";
@@ -23,6 +27,7 @@ export function vaultForm(
     <p class="form-error" role="alert"></p><button class="primary" type="submit">${mode === "unlock" ? "Desbloquear cofre" : mode === "create" ? "Criar cofre" : mode === "reset" ? "Apagar dados e criar cofre" : "Salvar nova senha"}<span aria-hidden="true"> →</span></button>
     </form><p class="privacy-note">Argon2id · Criptografia autenticada · Somente neste dispositivo</p>`;
   const form = container.querySelector<HTMLFormElement>("form")!;
+  enhancePasswordInputs(form);
   const error = container.querySelector<HTMLElement>(".form-error")!;
   form.onsubmit = async (event) => {
     event.preventDefault();
@@ -49,8 +54,9 @@ export function vaultForm(
               confirmation_token: "",
             }
           : { action: mode, password };
+    resetPasswordVisibility(form);
     form.reset();
-    const button = form.querySelector("button")!;
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     button.disabled = true;
     form.setAttribute("aria-busy", "true");
     error.textContent = "Protegendo seus dados…";

@@ -17,6 +17,16 @@ export function allowed(resource: api.Resource, action: api.Action) {
     } as Record<api.Action, string[]>
   )[action].includes(resource.state);
 }
+export function resourceStateTone(
+  state: string,
+): "running" | "warning" | "stopped" | "neutral" {
+  const normalized = state.toLowerCase();
+  if (normalized === "running") return "running";
+  if (["paused", "restarting", "created"].includes(normalized))
+    return "warning";
+  if (["exited", "dead", "removing"].includes(normalized)) return "stopped";
+  return "neutral";
+}
 const labels: Record<api.Action | string, string> = {
   start: "Iniciar",
   stop: "Parar",
@@ -48,6 +58,20 @@ type Job = {
   out: TextDecoder;
   err: TextDecoder;
   truncated: boolean;
+  revision: number;
+};
+type JobView = {
+  details: HTMLDetailsElement;
+  summary: HTMLElement;
+  pre: HTMLPreElement;
+  notice: HTMLSpanElement;
+  stdoutNode: HTMLSpanElement;
+  stderrHeader: HTMLSpanElement;
+  stderrNode: HTMLSpanElement;
+  cancel?: HTMLButtonElement;
+  renderedStdout: number;
+  renderedStderr: number;
+  renderedRevision: number;
 };
 export class DockerPanel {
   private session?: SessionInfo;
@@ -55,6 +79,7 @@ export class DockerPanel {
   private visible = false;
   private contexts = new Map<string, Context>();
   private jobs = new Map<string, Job>();
+  private jobViews = new Map<string, JobView>();
   constructor(
     private generation: number,
     private host: HTMLElement,
@@ -270,8 +295,9 @@ export class DockerPanel {
           actions = document.createElement("div");
         heading.className = "docker-resource-heading";
         title.textContent = resource.name;
-        state.className = "resource-state";
-        state.textContent = resource.state || resource.kind;
+        const statusText = resource.state || resource.kind;
+        state.className = `resource-state state-${resourceStateTone(statusText)}`;
+        state.textContent = statusText;
         id.textContent = resource.id;
         details.textContent = [
           resource.details,
@@ -525,6 +551,7 @@ export class DockerPanel {
       out: new TextDecoder(),
       err: new TextDecoder(),
       truncated: false,
+      revision: 0,
     };
     this.jobs.set(job.local, job);
     return job;
@@ -535,6 +562,7 @@ export class DockerPanel {
     job.stdout = result.stdout.slice(-262144);
     job.stderr = result.stderr.slice(-262144);
     job.truncated = result.stdout.length + result.stderr.length > 262144;
+    if (job.truncated) job.revision++;
     this.drawJobs();
   }
   private channel(job: Job) {
@@ -562,6 +590,7 @@ export class DockerPanel {
           job.truncated = true;
           job.stdout = job.stdout.slice(-131072);
           job.stderr = job.stderr.slice(-131072);
+          job.revision++;
         }
         void api
           .streamAction(
@@ -605,35 +634,165 @@ export class DockerPanel {
       this.report(safeError(error));
     }
   }
+  private clearFinishedJobs() {
+    const sessionId = this.session?.id;
+    if (!sessionId) return;
+    for (const [id, job] of this.jobs) {
+      if (
+        job.session === sessionId &&
+        !["opening", "running"].includes(job.state)
+      ) {
+        this.jobs.delete(id);
+        this.jobViews.get(id)?.details.remove();
+        this.jobViews.delete(id);
+      }
+    }
+    this.drawJobs();
+  }
+  private createJobView(job: Job): JobView {
+    const details = document.createElement("details");
+    details.className = "docker-job";
+    details.dataset.jobId = job.local;
+    details.open = true;
+    const summary = document.createElement("summary");
+    const pre = document.createElement("pre");
+    const notice = document.createElement("span");
+    const stdoutNode = document.createElement("span");
+    const stderrHeader = document.createElement("span");
+    const stderrNode = document.createElement("span");
+    pre.append(notice, stdoutNode, stderrHeader, stderrNode);
+    details.append(summary, pre);
+    return {
+      details,
+      summary,
+      pre,
+      notice,
+      stdoutNode,
+      stderrHeader,
+      stderrNode,
+      renderedStdout: 0,
+      renderedStderr: 0,
+      renderedRevision: -1,
+    };
+  }
+  private updateJobView(job: Job, view: JobView) {
+    const stateLabel =
+      {
+        opening: "Abrindo",
+        running: "Em andamento",
+        completed: "Concluído",
+        failed: "Falhou",
+        cancelled: "Cancelado",
+      }[job.state] ?? job.state;
+    const summaryText = `${job.name} · ${stateLabel}`;
+    if (view.summary.textContent !== summaryText)
+      view.summary.textContent = summaryText;
+
+    const { pre } = view;
+    const atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight <= 24;
+    let changed = false;
+
+    if (view.renderedRevision !== job.revision) {
+      view.notice.textContent = job.truncated
+        ? "[Saída anterior descartada pelo limite de 256 KiB]\n"
+        : "";
+      view.stdoutNode.textContent = job.stdout;
+      view.stderrHeader.textContent = job.stderr ? "\n[stderr]\n" : "";
+      view.stderrNode.textContent = job.stderr;
+      view.renderedStdout = job.stdout.length;
+      view.renderedStderr = job.stderr.length;
+      view.renderedRevision = job.revision;
+      changed = true;
+    } else {
+      if (job.stdout.length > view.renderedStdout) {
+        view.stdoutNode.append(
+          document.createTextNode(job.stdout.slice(view.renderedStdout)),
+        );
+        view.renderedStdout = job.stdout.length;
+        changed = true;
+      }
+      if (job.stderr.length > view.renderedStderr) {
+        if (!view.stderrHeader.textContent)
+          view.stderrHeader.textContent = "\n[stderr]\n";
+        view.stderrNode.append(
+          document.createTextNode(job.stderr.slice(view.renderedStderr)),
+        );
+        view.renderedStderr = job.stderr.length;
+        changed = true;
+      }
+    }
+
+    if (changed && atBottom) pre.scrollTop = pre.scrollHeight;
+
+    const running = ["opening", "running"].includes(job.state);
+    if (running && !view.cancel) {
+      view.cancel = this.button("Cancelar acompanhamento", () => {
+        if (job.id)
+          void api
+            .streamAction(this.generation, job.session, job.id)
+            .catch(() => {});
+        this.report(
+          "Cancelamento solicitado. Efeitos já executados podem permanecer no servidor.",
+        );
+      });
+      view.details.append(view.cancel);
+    } else if (running && view.cancel) {
+      view.cancel.disabled = false;
+    } else if (!running && view.cancel) {
+      view.cancel.remove();
+      view.cancel = undefined;
+    }
+  }
   private drawJobs() {
     if (!this.alive) return;
     const list = this.host.querySelector(".docker-jobs")!;
-    list.replaceChildren();
-    for (const job of [...this.jobs.values()]
+    const visibleJobs = [...this.jobs.values()]
       .filter((j) => j.session === this.session?.id)
       .slice(-8)
-      .reverse()) {
-      const details = document.createElement("details");
-      details.className = "docker-job";
-      details.open = true;
-      const summary = document.createElement("summary");
-      summary.textContent = `${job.name} · ${{ opening: "Abrindo", running: "Em andamento", completed: "Concluído", failed: "Falhou", cancelled: "Cancelado" }[job.state] ?? job.state}`;
-      const text = document.createElement("pre");
-      text.textContent = `${job.truncated ? "[Saída anterior descartada pelo limite de 256 KiB]\n" : ""}${job.stdout}${job.stderr ? `\n[stderr]\n${job.stderr}` : ""}`;
-      details.append(summary, text);
-      if (["opening", "running"].includes(job.state))
-        details.append(
-          this.button("Cancelar acompanhamento", () => {
-            if (job.id)
-              void api
-                .streamAction(this.generation, job.session, job.id)
-                .catch(() => {});
-            this.report(
-              "Cancelamento solicitado. Efeitos já executados podem permanecer no servidor.",
-            );
-          }),
-        );
-      list.append(details);
+      .reverse();
+    const visibleIds = new Set(visibleJobs.map((j) => j.local));
+
+    for (const [id, view] of this.jobViews) {
+      if (!visibleIds.has(id)) {
+        view.details.remove();
+        if (!this.jobs.has(id)) this.jobViews.delete(id);
+      }
+    }
+
+    let header = list.querySelector<HTMLElement>(".docker-jobs-header");
+    if (!visibleJobs.length) {
+      header?.remove();
+      return;
+    }
+    if (!header) {
+      header = document.createElement("div");
+      header.className = "docker-jobs-header";
+      const title = document.createElement("h3");
+      title.textContent = "Operações e logs";
+      const clear = this.button("Limpar concluídas", () =>
+        this.clearFinishedJobs(),
+      );
+      clear.className = "clear-jobs";
+      header.append(title, clear);
+      list.prepend(header);
+    }
+    const clearButton = header.querySelector<HTMLButtonElement>(".clear-jobs")!;
+    clearButton.disabled = !visibleJobs.some(
+      (j) => !["opening", "running"].includes(j.state),
+    );
+
+    let anchor: ChildNode = header;
+    for (const job of visibleJobs) {
+      let view = this.jobViews.get(job.local);
+      if (!view) {
+        view = this.createJobView(job);
+        this.jobViews.set(job.local, view);
+      }
+      this.updateJobView(job, view);
+      if (anchor.nextSibling !== view.details) {
+        list.insertBefore(view.details, anchor.nextSibling);
+      }
+      anchor = view.details;
     }
   }
   closeSession(session: string) {
@@ -645,6 +804,8 @@ export class DockerPanel {
             .streamAction(this.generation, session, job.id)
             .catch(() => {});
         this.jobs.delete(id);
+        this.jobViews.get(id)?.details.remove();
+        this.jobViews.delete(id);
       }
   }
   dispose() {

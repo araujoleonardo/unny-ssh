@@ -1,5 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+vi.mock("@tauri-apps/api/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tauri-apps/api/core")>();
+  return {
+    ...actual,
+    Channel: class {
+      onmessage: unknown;
+    },
+  };
+});
 vi.mock("../../ipc/docker", () => ({
   inventory: vi.fn(),
   projects: vi.fn(),
@@ -23,7 +32,7 @@ vi.mock("./dialogs", () => ({
 }));
 import * as api from "../../ipc/docker";
 import { inputDialog, downOptions } from "./dialogs";
-import { DockerPanel, allowed } from "./view";
+import { DockerPanel, allowed, resourceStateTone } from "./view";
 import type { SessionInfo } from "../../ipc/contracts";
 const resource = (kind: api.Kind, name: string): api.Resource => ({
   handle: name,
@@ -195,4 +204,85 @@ test("action availability reflects server state", () => {
   expect(allowed(resource("container", "a"), "pause")).toBe(true);
   expect(allowed(resource("container", "a"), "remove")).toBe(false);
   expect(allowed(resource("volume", "v"), "start")).toBe(false);
+});
+test("resource states map to distinct visual tones", async () => {
+  expect(resourceStateTone("running")).toBe("running");
+  expect(resourceStateTone("paused")).toBe("warning");
+  expect(resourceStateTone("exited")).toBe("stopped");
+  expect(resourceStateTone("dead")).toBe("stopped");
+  expect(resourceStateTone("volume")).toBe("neutral");
+  vi.mocked(api.inventory).mockResolvedValueOnce({
+    version: "fixture",
+    resources: [
+      { ...resource("container", "up"), state: "running" },
+      { ...resource("container", "down"), state: "exited" },
+    ],
+  });
+  panel.show(session("a"), true);
+  await vi.waitFor(() =>
+    expect(host.querySelectorAll(".resource-state")).toHaveLength(2),
+  );
+  const badges = [...host.querySelectorAll(".resource-state")];
+  expect(badges[0].classList.contains("state-running")).toBe(true);
+  expect(badges[1].classList.contains("state-stopped")).toBe(true);
+});
+test("streaming logs append incrementally without replacing details state and can be cleared when finished", async () => {
+  let onMessage!: (event: api.DockerEvent) => void;
+  vi.mocked(api.inventory).mockResolvedValueOnce({
+    version: "fixture",
+    resources: [resource("container", "web")],
+  });
+  vi.mocked(api.logs).mockImplementationOnce(async (_g, _s, _h, channel) => {
+    onMessage = channel.onmessage as (event: api.DockerEvent) => void;
+    return "op-1";
+  });
+  panel.show(session("a"), true);
+  await vi.waitFor(() => expect(host.textContent).toContain("web"));
+  const logsButton = [
+    ...host.querySelectorAll<HTMLButtonElement>(".docker-actions button"),
+  ].find((b) => b.textContent === "Logs")!;
+  logsButton.click();
+  await vi.waitFor(() =>
+    expect(host.querySelector("details.docker-job")).not.toBeNull(),
+  );
+  const details = host.querySelector<HTMLDetailsElement>("details.docker-job")!;
+  details.open = false;
+  onMessage({
+    generation: 1,
+    sessionId: "a",
+    operationId: "op-1",
+    sequence: 1,
+    kind: "stdout",
+    bytes: Array.from(new TextEncoder().encode("line-1\n")),
+    exitCode: null,
+    message: null,
+  });
+  onMessage({
+    generation: 1,
+    sessionId: "a",
+    operationId: "op-1",
+    sequence: 2,
+    kind: "stdout",
+    bytes: Array.from(new TextEncoder().encode("line-2\n")),
+    exitCode: null,
+    message: null,
+  });
+  expect(host.querySelector("details.docker-job")).toBe(details);
+  expect(details.open).toBe(false);
+  expect(details.querySelector("pre")!.textContent).toBe("line-1\nline-2\n");
+  const clearButton = host.querySelector<HTMLButtonElement>(".clear-jobs")!;
+  expect(clearButton.disabled).toBe(true);
+  onMessage({
+    generation: 1,
+    sessionId: "a",
+    operationId: "op-1",
+    sequence: 3,
+    kind: "completed",
+    bytes: [],
+    exitCode: 0,
+    message: null,
+  });
+  expect(clearButton.disabled).toBe(false);
+  clearButton.click();
+  expect(host.querySelector("details.docker-job")).toBeNull();
 });

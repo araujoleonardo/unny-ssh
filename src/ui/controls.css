@@ -49,7 +49,7 @@ select {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #7f838b;
+  color: #9296a0;
   opacity: 1;
 }
 input[type="checkbox"],
@@ -230,16 +230,16 @@ dialog .muted {
   float: none;
 }
 .vault-mark .brand-full {
-  width: 200px;
-  height: 47px;
+  width: 212px;
+  height: auto;
 }
 .dialog-content .vault-mark .brand-full {
-  width: 180px;
-  height: 42.3px;
+  width: 176px;
+  height: auto;
 }
 .brand-compact {
-  width: 140px;
-  height: 94px;
+  width: 80px;
+  height: auto;
 }
 .welcome-brand {
   margin-bottom: 24px;
@@ -414,6 +414,11 @@ dialog .muted {
   width: 26px;
   padding: 0;
 }
+.live-workspace .terminal-tab .terminal-reopen {
+  width: auto;
+  padding: 3px 8px;
+  color: #cad7f3;
+}
 .live-workspace .idle-setting {
   height: 32px;
   margin: 0;
@@ -421,10 +426,11 @@ dialog .muted {
   flex-shrink: 0;
 }
 .live-workspace .idle-setting select {
-  width: 46px;
+  width: auto;
+  min-width: 56px;
   height: 28px;
   min-height: 28px;
-  padding: 3px 2px;
+  padding: 3px 6px;
   font-size: 11px;
   line-height: 18px;
   border-color: transparent;
@@ -648,4 +654,177 @@ dialog .muted {
 .profile-backup-actions .ui-icon {
   width: 14px;
   height: 14px;
+}
+.vault-preferences {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vault-pref-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.vault-pref-field select {
+  width: 100%;
+  height: var(--control-form);
+}
+.docker-jobs-header .clear-jobs {
+  min-height: 28px;
+  height: 28px;
+  padding: 4px 8px;
+  font-size: 11px;
+  border-color: var(--control-border);
+}
+.transfer-controls button {
+  min-height: 26px;
+  height: 26px;
+  padding: 2px 8px;
+  font-size: 11px;
+  border-color: var(--control-border);
+}
+.live-workspace .status-notice {
+  min-height: 20px;
+  height: 20px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 16px;
+  color: inherit;
+  border-radius: 4px;
+  max-width: 55vw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: inline-block;
+  text-align: center;
+}
+.toast-stack {
+  position: fixed;
+  right: 14px;
+  bottom: 34px;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(380px, calc(100vw - 28px));
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #3c4252;
+  background: #20232b;
+  color: #e1e4ee;
+  box-shadow: 0 12px 32px #0007;
+  font-size: 12px;
+  line-height: 18px;
+}
+.toast-error {
+  border-color: #7f4348;
+  background: #2b1d20;
+  color: #f7d6d8;
+}
+.toast-success {
+  border-color: #3d634a;
+  background: #1c2821;
+  color: #d6f0dc;
+}
+.toast-icon {
+  display: flex;
+  padding-top: 1px;
+  flex-shrink: 0;
+}
+.toast-icon .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+.toast-body {
+  flex: 1;
+  min-width: 0;
+}
+.toast-body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.toast-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.toast-meta code {
+  font:
+    11px/16px Menlo,
+    Consolas,
+    monospace;
+  color: #d6b6ba;
+  overflow-wrap: anywhere;
+}
+.toast-copy {
+  min-height: 24px;
+  height: 24px;
+  padding: 2px 8px;
+  font-size: 11px;
+  border-color: #6b4c51;
+  color: inherit;
+}
+.toast-close {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  flex-shrink: 0;
+}
+.toast-close .ui-icon {
+  width: 14px;
+  height: 14px;
+}
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.password-field input {
+  width: 100%;
+  padding-right: 38px;
+}
+.password-toggle {
+  position: absolute;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  color: var(--muted);
+}
+.password-toggle .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+.draft-hint {
+  display: block;
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+.draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.draft-card .draft-actions button {
+  margin-right: 0;
+  min-height: 30px;
+  padding: 4px 10px;
 }

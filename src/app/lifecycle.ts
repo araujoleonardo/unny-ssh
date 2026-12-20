@@ -71,3 +71,50 @@ export function lockMinutes() {
   const n = Number(localStorage.getItem("unny.lock-minutes") ?? 15);
   return Number.isInteger(n) && n >= 1 && n <= 240 ? n : 15;
 }
+export type HideLockPolicy = "off" | "delay" | "immediate";
+export const HIDE_LOCK_DELAY_MS = 30_000;
+const HIDE_LOCK_KEY = "unny.lock-on-hide";
+export function lockOnHidePolicy(): HideLockPolicy {
+  try {
+    const value = localStorage.getItem(HIDE_LOCK_KEY);
+    if (value === "off" || value === "delay" || value === "immediate")
+      return value;
+  } catch {
+    /* Fall back to default policy when storage is unavailable. */
+  }
+  return "delay";
+}
+export function saveLockOnHidePolicy(policy: HideLockPolicy) {
+  try {
+    localStorage.setItem(HIDE_LOCK_KEY, policy);
+  } catch {
+    /* Policy stays active even without storage. */
+  }
+}
+export class VisibilityLock {
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  constructor(
+    private policy: () => HideLockPolicy,
+    private lock: () => void,
+    private delayMs = HIDE_LOCK_DELAY_MS,
+  ) {}
+  update(hidden: boolean) {
+    this.cancel();
+    if (!hidden) return;
+    const mode = this.policy();
+    if (mode === "immediate") {
+      this.lock();
+    } else if (mode === "delay") {
+      this.timer = setTimeout(() => {
+        this.timer = undefined;
+        this.lock();
+      }, this.delayMs);
+    }
+  }
+  cancel() {
+    if (this.timer !== undefined) {
+      clearTimeout(this.timer);
+      this.timer = undefined;
+    }
+  }
+}

@@ -24,3 +24,5 @@ técnicas e guias de uso conforme o projeto evoluir.
   formato compatível, duplicidades e limites.
 - [Release Windows](windows-release.md): instalador x64 e publicação automática
   no GitHub ao enviar uma tag de versão.
+- [Análise de usabilidade](usability-review.md): diagnóstico dos fluxos da
+  interface, acessibilidade, contraste e roteiro de melhorias prioritárias.

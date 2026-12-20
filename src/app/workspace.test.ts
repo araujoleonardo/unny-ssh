@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 vi.mock("../ipc/connections", () => ({
   profilesImport: vi.fn().mockResolvedValue(null),
   profilesExport: vi.fn().mockResolvedValue(null),
+  closeSession: vi.fn().mockResolvedValue(undefined),
   profilesList: vi.fn().mockResolvedValue([
     {
       id: "profile",
@@ -160,5 +161,108 @@ test("cancelled file dialogs preserve the list and export reports only a count",
     ),
   );
   expect(api.profilesExport).toHaveBeenCalledWith(1);
+  dispose();
+});
+
+test("disconnected sessions reconnect to their own profile and expose close-session", async () => {
+  vi.useFakeTimers();
+  vi.mocked(api.profilesList).mockResolvedValueOnce([
+    {
+      id: "profile-a",
+      name: "Servidor A",
+      host: "a.invalid",
+      port: 22,
+      username: "ops",
+      authMode: "agent",
+      initialDirectory: null,
+      hasSavedSecret: false,
+    },
+    {
+      id: "profile-b",
+      name: "Servidor B",
+      host: "b.invalid",
+      port: 22,
+      username: "ops",
+      authMode: "agent",
+      initialDirectory: null,
+      hasSavedSecret: false,
+    },
+  ]);
+  vi.mocked(api.sessionsList).mockResolvedValue([
+    {
+      id: "sess-a",
+      generation: 1,
+      profile: {
+        id: "profile-a",
+        name: "Servidor A",
+        host: "a.invalid",
+        port: 22,
+        username: "ops",
+        authMode: "agent",
+        initialDirectory: null,
+      },
+      state: "disconnected",
+      errorCode: null,
+      errorMessage: null,
+      challenge: null,
+      sftp: false,
+    },
+  ]);
+  try {
+    document.body.innerHTML = '<div id="app"></div>';
+    const root = document.querySelector<HTMLElement>("#app")!;
+    const dispose = mountWorkspace(root, 1, vi.fn(), vi.fn());
+    await vi.waitFor(() =>
+      expect(root.querySelector("#connect-selected")!.textContent).toBe(
+        "Reconectar a Servidor A",
+      ),
+    );
+    // Selecting Servidor B in the sidebar must not hijack the reconnect target.
+    root.querySelector<HTMLButtonElement>("#show-connections")!.click();
+    root.querySelectorAll<HTMLButtonElement>(".profile-select")[1].click();
+    const reconnect =
+      root.querySelector<HTMLButtonElement>("#connect-selected")!;
+    expect(reconnect.textContent).toBe("Reconectar a Servidor A");
+    reconnect.click();
+    await vi.waitFor(() =>
+      expect(api.sessionConnect).toHaveBeenCalledWith(1, "profile-a", undefined),
+    );
+    const closeButton =
+      root.querySelector<HTMLButtonElement>("#close-session")!;
+    expect(closeButton.hidden).toBe(false);
+    dispose();
+  } finally {
+    vi.mocked(api.sessionsList).mockResolvedValue([]);
+  }
+});
+
+test("rail reflects aria-pressed state and shortcuts work with Caps Lock and Cmd/Ctrl+K", async () => {
+  vi.useFakeTimers();
+  document.body.innerHTML = '<div id="app"></div>';
+  const root = document.querySelector<HTMLElement>("#app")!;
+  const dispose = mountWorkspace(root, 1, vi.fn(), vi.fn());
+  await vi.waitFor(() =>
+    expect(root.querySelector(".profile-select")).not.toBeNull(),
+  );
+  const dockerTool = root.querySelector<HTMLButtonElement>("#docker-tool")!;
+  const overviewTool = root.querySelector<HTMLButtonElement>("#overview-tool")!;
+  const terminalTool = root.querySelector<HTMLButtonElement>("#terminal-tool")!;
+  expect(overviewTool.getAttribute("aria-pressed")).toBe("true");
+  expect(dockerTool.getAttribute("aria-pressed")).toBe("false");
+  dockerTool.click();
+  expect(overviewTool.getAttribute("aria-pressed")).toBe("false");
+  expect(dockerTool.getAttribute("aria-pressed")).toBe("true");
+
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "J", ctrlKey: true, bubbles: true }),
+  );
+  expect(terminalTool.getAttribute("aria-pressed")).toBe("false");
+
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "K", ctrlKey: true, bubbles: true }),
+  );
+  expect(
+    root.querySelector<HTMLElement>("#connection-popover")!.hidden,
+  ).toBe(false);
   dispose();
 });

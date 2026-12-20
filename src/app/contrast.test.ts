@@ -8,15 +8,29 @@ function luminance(hex: string) {
     );
   return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
 }
-test("text, muted labels and editor tokens meet 4.5:1 on their surfaces", () => {
+test("text, muted labels, placeholders, Docker states, toasts and editor tokens meet 4.5:1 on their surfaces", () => {
   for (const [text, background] of [
-    ["e1e4ee", "1e2028"],
-    ["a9afc0", "30394d"],
-    ["c7d6f5", "30394d"],
-    ["A6C69B", "272a35"],
-    ["E5B695", "1e2028"],
-    ["B6C5FF", "1e2028"],
-    ["182039", "b6c5ff"],
+    ["bcbec4", "181a1c"],
+    ["bcbec4", "252729"],
+    ["989ca6", "181a1c"],
+    ["989ca6", "202224"],
+    ["989ca6", "252729"],
+    ["b0b4be", "303338"],
+    ["9296a0", "202224"],
+    ["cad7f3", "293e65"],
+    ["e0e9ff", "315386"],
+    ["b5e0be", "233829"],
+    ["f2cf94", "3d311f"],
+    ["f4b4b4", "422427"],
+    ["c5cbe0", "2d3240"],
+    ["e1e4ee", "20232b"],
+    ["f7d6d8", "2b1d20"],
+    ["d6b6ba", "2b1d20"],
+    ["d6f0dc", "1c2821"],
+    ["e0e9ff", "1d2536"],
+    ["A6C69B", "181a1c"],
+    ["E5B695", "181a1c"],
+    ["B6C5FF", "181a1c"],
   ]) {
     const a = luminance(text),
       b = luminance(background);

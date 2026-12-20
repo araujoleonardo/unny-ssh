@@ -94,9 +94,12 @@ export class ConnectionPicker {
     chevron.innerHTML = icon("chevron");
     chevron.className = "picker-chevron";
     this.trigger.append(label, chevron);
+    const mod = navigator.userAgent.includes("Mac") ? "Cmd" : "Ctrl";
+    const openCount =
+      sessions.length > 1 ? ` · ${sessions.length} sessões` : "";
     this.trigger.title = current
-      ? `${name} · ${labels[current.state]}`
-      : "Selecionar conexão";
+      ? `${name} · ${labels[current.state]}${openCount} (${mod}+K)`
+      : `Selecionar conexão (${mod}+K)`;
     this.draw();
   }
   private heading(text: string) {

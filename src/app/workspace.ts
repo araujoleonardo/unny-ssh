@@ -1,6 +1,7 @@
 import { brand } from "../ui/brand";
 import { ConnectionPicker } from "../features/connections/picker";
 import { icon } from "../ui/icons";
+import { ToastCenter } from "../ui/toast";
 import { DockerPanel } from "../features/docker/view";
 import {
   draftsList,
@@ -48,19 +49,40 @@ export function mountWorkspace(
     challenges = new Set<string>();
   let currentView = "overview";
   let sidebarMode: "files" | "connections" = "connections";
+  const isMac = navigator.userAgent.includes("Mac");
+  const mod = isMac ? "Cmd" : "Ctrl";
   root.innerHTML = `<div class="workspace live-workspace">
-    <header class="topbar" data-tauri-drag-region><div class="connection-picker"><button id="connection-switcher" class="connection-switcher" aria-haspopup="menu" aria-expanded="false" aria-controls="connection-popover">${brand("mark", true)}<span id="active-name">Conexões</span></button><div id="connection-popover" role="menu" aria-label="Selecionar conexão" hidden></div></div><span class="server-badge" id="active-address" data-tauri-drag-region></span><label class="idle-setting" title="Bloquear após inatividade">${icon("lock")}<select id="lock-minutes" aria-label="Minutos de inatividade"><option>1</option><option>5</option><option>15</option><option>30</option><option>60</option><option>120</option><option>240</option></select><span>min</span></label><button id="vault-menu" title="Trocar senha mestra" aria-label="Configurações do cofre">${icon("settings")}</button><button id="lock" title="Bloquear cofre">${icon("lock")}<span>Bloquear</span></button></header>
-    <nav class="rail" aria-label="Ferramentas"><button id="connections-tool" aria-label="Mostrar ou ocultar conexões" title="Conexões">${icon("folder")}</button><button id="overview-tool" aria-label="Visão geral" title="Visão geral">${icon("home")}</button><button id="docker-tool" aria-label="Docker" title="Docker">${icon("docker")}</button><div class="rail-bottom"><button id="terminal-tool" aria-label="Mostrar ou ocultar terminal" title="Terminal">${icon("terminal")}</button><button id="restore" aria-label="Restaurar layout" title="Restaurar layout">${icon("restore")}</button></div></nav>
+    <header class="topbar" data-tauri-drag-region><div class="connection-picker"><button id="connection-switcher" class="connection-switcher" aria-haspopup="menu" aria-expanded="false" aria-controls="connection-popover">${brand("mark", true)}<span id="active-name">Conexões</span></button><div id="connection-popover" role="menu" aria-label="Selecionar conexão" hidden></div></div><span class="server-badge" id="active-address" data-tauri-drag-region></span><label class="idle-setting" title="Bloquear após inatividade">${icon("lock")}<select id="lock-minutes" aria-label="Minutos de inatividade"><option>1</option><option>5</option><option>15</option><option>30</option><option>60</option><option>120</option><option>240</option></select><span>min</span></label><button id="vault-menu" title="Configurações do cofre e bloqueio" aria-label="Configurações do cofre">${icon("settings")}</button><button id="lock" title="Bloquear cofre (${mod}+Shift+L)">${icon("lock")}<span>Bloquear</span></button></header>
+    <nav class="rail" aria-label="Ferramentas"><button id="connections-tool" aria-label="Mostrar ou ocultar conexões" title="Conexões (${mod}+B)" aria-pressed="true">${icon("folder")}</button><button id="overview-tool" aria-label="Visão geral" title="Visão geral" aria-pressed="true">${icon("home")}</button><button id="docker-tool" aria-label="Docker" title="Docker" aria-pressed="false">${icon("docker")}</button><div class="rail-bottom"><button id="terminal-tool" aria-label="Mostrar ou ocultar terminal" title="Terminal (${mod}+J)" aria-pressed="true">${icon("terminal")}</button><button id="restore" aria-label="Restaurar layout" title="Restaurar layout">${icon("restore")}</button></div></nav>
     <aside class="sidebar island" aria-label="Conexões e arquivos"><section id="connections-panel" class="side-panel"><div class="panel-heading"><h2>Conexões</h2><span class="count" id="profile-count">0</span><button id="show-files" aria-label="Voltar aos arquivos" title="Voltar aos arquivos">${icon("folder")}</button><button id="new-profile" aria-label="Nova conexão" title="Nova conexão">${icon("plus")}</button></div><label class="search">${icon("search")}<input id="search" placeholder="Pesquisar conexões" aria-label="Pesquisar conexões"></label><div class="profile-actions"><button id="edit-profile" disabled>Editar</button><button id="duplicate-profile" disabled>Duplicar</button><button id="remove-profile" disabled>Excluir</button></div><div class="profile-backup-actions"><button id="import-profiles">${icon("upload")}Importar JSON</button><button id="export-profiles">${icon("download")}Exportar JSON</button></div><div id="connection-list" role="group" aria-label="Conexões salvas"></div><p id="profiles-empty" class="empty" role="status">Carregando conexões…</p></section><section id="files-panel" class="side-panel" hidden><div class="files-heading"><h2>Arquivos</h2><span class="context-label" id="files-context">Sem sessão</span><button id="show-connections" aria-label="Mostrar conexões salvas" title="Conexões salvas">${icon("connection")}</button></div><div id="file-browser"></div></section></aside>
     <div id="sidebar-divider" class="divider vertical" role="separator" tabindex="0" aria-label="Largura do painel lateral" aria-orientation="vertical" aria-valuemin="190" aria-valuemax="420"></div>
-    <main class="center"><section class="editor-island island" aria-label="Área de trabalho"><div class="editor-tabs"><div id="document-tabs"></div><div class="workspace-tools"><button id="overview-tab" class="tab-active" title="Início" aria-label="Início">${icon("home")}</button><button id="docker-tab">Docker</button><button id="drafts-tab">Rascunhos</button></div><span class="context-label" id="editor-context" hidden>Sem sessão</span></div><div class="session-overview" id="overview"><div class="welcome-brand">${brand("compact")}</div><h1 id="session-title">Abra uma conexão.</h1><p class="muted" id="session-detail">Cadastre um servidor e abra uma sessão SSH para trabalhar no terminal.</p><p id="session-error" role="alert"></p><div class="overview-actions"><button class="primary" id="connect-selected">Nova conexão</button><button id="disconnect" disabled>Desconectar</button></div></div><div id="documents-view" hidden><div id="document-editor"></div></div><div id="transfer-panel" hidden></div><div id="drafts-view" class="session-overview" hidden><p class="eyebrow">TRABALHO PROTEGIDO</p><h1>Rascunhos recuperáveis.</h1><p class="muted">Conecte o perfil original para recuperar em uma aba. Nada é gravado no servidor automaticamente.</p><div id="draft-list"></div></div><div id="docker-view" class="docker-live" hidden></div></section></main>
+    <main class="center"><section class="editor-island island" aria-label="Área de trabalho"><div class="editor-tabs"><div id="document-tabs"></div><div class="workspace-tools"><button id="overview-tab" class="tab-active" title="Início" aria-label="Início">${icon("home")}</button><button id="docker-tab">Docker</button><button id="drafts-tab">Rascunhos</button></div><span class="context-label" id="editor-context" hidden>Sem sessão</span></div><div class="session-overview" id="overview"><div class="welcome-brand">${brand("compact")}</div><h1 id="session-title">Abra uma conexão.</h1><p class="muted" id="session-detail">Cadastre um servidor e abra uma sessão SSH para trabalhar no terminal.</p><p id="session-error" role="alert"></p><div class="overview-actions"><button class="primary" id="connect-selected">Nova conexão</button><button id="disconnect" disabled>Desconectar</button><button id="close-session" hidden>Fechar sessão</button></div></div><div id="documents-view" hidden><div id="document-editor"></div></div><div id="transfer-panel" hidden></div><div id="drafts-view" class="session-overview" hidden><p class="eyebrow">TRABALHO PROTEGIDO</p><h1>Rascunhos recuperáveis.</h1><p class="muted">Conecte o perfil original para recuperar em uma aba. Nada é gravado no servidor automaticamente.</p><div id="draft-list"></div></div><div id="docker-view" class="docker-live" hidden></div></section></main>
     <div id="terminal-divider" class="divider horizontal" role="separator" tabindex="0" aria-label="Altura do terminal" aria-orientation="horizontal" aria-valuemin="140" aria-valuemax="460"></div>
-    <section class="terminal-island island" aria-label="Terminal"><div class="panel-heading"><h2>Terminal <span class="muted" id="terminal-context">/ sem sessão</span></h2><div class="terminal-actions"><button id="new-terminal" disabled>+ Terminal</button><button id="copy-terminal">Copiar</button><button id="paste-terminal" title="Colar no servidor ativo">Colar</button><button id="interrupt-terminal" title="Enviar Ctrl+C ao servidor ativo">Ctrl+C</button><button id="hide-terminal" aria-label="Recolher terminal">−</button></div></div><div id="terminal-tabs" class="terminal-tabs" role="group" aria-label="Abas de terminal"></div><div id="terminal-surface" class="terminal-surface terminal-empty"></div></section>
-    <footer class="statusbar"><span id="session-status">Sem conexão SSH</span><span id="notice" role="status">Cofre local protegido</span><span>SSH / UTF-8 / unny-ssh</span></footer></div>`;
+    <section class="terminal-island island" aria-label="Terminal"><div class="panel-heading"><h2>Terminal <span class="muted" id="terminal-context">/ sem sessão</span></h2><div class="terminal-actions"><button id="new-terminal" disabled>+ Terminal</button><button id="copy-terminal" title="Copiar seleção (${isMac ? "Cmd+C" : "Ctrl+Shift+C"})" disabled>Copiar</button><button id="paste-terminal" title="Colar no servidor ativo (${mod}+V)" disabled>Colar</button><button id="interrupt-terminal" title="Enviar Ctrl+C ao servidor ativo" disabled>Ctrl+C</button><button id="hide-terminal" aria-label="Recolher terminal" title="Recolher terminal (${mod}+J)">−</button></div></div><div id="terminal-tabs" class="terminal-tabs" role="group" aria-label="Abas de terminal"></div><div id="terminal-surface" class="terminal-surface terminal-empty"></div></section>
+    <footer class="statusbar"><span id="session-status">Sem conexão SSH</span><button type="button" id="notice" class="status-notice" role="status" title="Cofre local protegido">Cofre local protegido</button><span>SSH / UTF-8 / unny-ssh</span></footer></div>`;
   const element = <T extends HTMLElement>(selector: string) =>
     root.querySelector<T>(selector)!;
+  const copyText = async (text: string) => {
+    try {
+      await api.clipboardWrite(generation, text);
+    } catch {
+      if (navigator.clipboard?.writeText)
+        await navigator.clipboard.writeText(text);
+      else throw new Error("clipboard unavailable");
+    }
+  };
+  const toasts = new ToastCenter(root, copyText);
+  let lastNotice = "Cofre local protegido";
   const report = (message: string) => {
-    if (alive) element("#notice").textContent = message;
+    if (!alive) return;
+    lastNotice = message;
+    const notice = element("#notice");
+    notice.textContent = message;
+    notice.title = message;
+    toasts.show(message);
+  };
+  element("#notice").onclick = () => {
+    if (lastNotice) toasts.show(lastNotice);
   };
   const invoke = async (action: () => Promise<unknown>) => {
     try {
@@ -98,7 +120,11 @@ export function mountWorkspace(
         report,
         () => view("documents"),
         (s, e) => void transfers.download(s, e),
+        () => {
+          if (currentView === "documents") view("overview");
+        },
       );
+      editor?.setActiveView?.(currentView === "documents");
       editor?.show(active);
       return editor;
     })
@@ -153,14 +179,21 @@ export function mountWorkspace(
       row.className = "draft-card";
       const title = document.createElement("strong"),
         path = document.createElement("p"),
+        actions = document.createElement("div"),
         restore = document.createElement("button"),
         remove = document.createElement("button");
+      actions.className = "draft-actions";
       title.textContent = draft.name;
       path.textContent = `${draft.server} · ${draft.path}`;
+      const canRestore =
+        current()?.state === "connected" &&
+        current()?.profile.id === draft.profileId;
+      const matchingSession = sessions.find(
+        (s) => s.state === "connected" && s.profile.id === draft.profileId,
+      );
+      const matchingProfile = profiles.find((p) => p.id === draft.profileId);
       restore.textContent = "Recuperar na sessão ativa";
-      restore.disabled =
-        current()?.state !== "connected" ||
-        current()?.profile.id !== draft.profileId;
+      restore.disabled = !canRestore;
       restore.onclick = () => {
         if (active)
           void editorReady.then((pool) => pool?.restore(active!, draft.id));
@@ -193,23 +226,69 @@ export function mountWorkspace(
           modal.className = "connection-dialog";
           const heading = document.createElement("h1"),
             body = document.createElement("textarea"),
+            modalActions = document.createElement("div"),
+            copyBtn = document.createElement("button"),
             close = document.createElement("button");
           heading.textContent = draft.name;
           body.value = data.text;
           body.readOnly = true;
           body.className = "draft-preview";
           body.setAttribute("aria-label", "Conteúdo do rascunho");
+          modalActions.className = "dialog-actions";
+          copyBtn.type = "button";
+          copyBtn.textContent = "Copiar conteúdo";
+          copyBtn.onclick = () => {
+            void copyText(data.text)
+              .then(() => {
+                copyBtn.textContent = "Copiado";
+                report("Conteúdo do rascunho copiado.");
+              })
+              .catch(() =>
+                report("Não foi possível copiar o conteúdo do rascunho."),
+              );
+          };
+          close.type = "button";
           close.textContent = "Fechar";
           close.onclick = () => modal.close();
           modal.onclose = () => {
             body.value = "";
             modal.remove();
           };
-          modal.append(heading, body, close);
+          modalActions.append(copyBtn, close);
+          modal.append(heading, body, modalActions);
           root.append(modal);
           modal.showModal();
         });
-      row.append(title, path, preview, restore, remove);
+      actions.append(preview, restore);
+      if (!canRestore && matchingSession) {
+        const switchBtn = document.createElement("button");
+        switchBtn.className = "primary";
+        switchBtn.textContent = `Ir para ${matchingSession.profile.name}`;
+        switchBtn.onclick = () => {
+          active = matchingSession.id;
+          drawContext();
+        };
+        actions.append(switchBtn);
+      } else if (!canRestore && matchingProfile) {
+        const connectBtn = document.createElement("button");
+        connectBtn.className = "primary";
+        connectBtn.textContent = `Conectar a ${matchingProfile.name}`;
+        connectBtn.onclick = () => connectProfile(matchingProfile);
+        actions.append(connectBtn);
+      }
+      actions.append(remove);
+      row.append(title, path);
+      if (!canRestore) {
+        const hint = document.createElement("small");
+        hint.className = "draft-hint";
+        hint.textContent = matchingSession
+          ? `Selecione a sessão conectada de ${matchingSession.profile.name} para recuperar.`
+          : matchingProfile
+            ? `Conecte a ${matchingProfile.name} para habilitar a recuperação.`
+            : "O perfil original não está mais salvo no cofre. Você ainda pode ver e copiar o conteúdo.";
+        row.append(hint);
+      }
+      row.append(actions);
       list.append(row);
     }
     if (!drafts.length) list.textContent = "Nenhum rascunho pendente.";
@@ -233,7 +312,29 @@ export function mountWorkspace(
   const profile = () => profiles.find((p) => p.id === selected);
   const layout = readLayout();
   const workspace = element(".workspace");
-  workspace.classList.toggle("macos", navigator.userAgent.includes("Mac"));
+  workspace.classList.toggle("macos", isMac);
+  const updateRail = () => {
+    const filesVisible = !!current() && sidebarMode === "files";
+    const sideButton = element<HTMLButtonElement>("#connections-tool");
+    const sideLabel = filesVisible
+      ? "Mostrar ou ocultar arquivos"
+      : "Mostrar ou ocultar conexões";
+    sideButton.setAttribute("aria-label", sideLabel);
+    sideButton.title = `${filesVisible ? "Arquivos" : "Conexões"} (${mod}+B)`;
+    sideButton.setAttribute("aria-pressed", String(!layout.sidebarHidden));
+    element("#overview-tool").setAttribute(
+      "aria-pressed",
+      String(currentView === "overview"),
+    );
+    element("#docker-tool").setAttribute(
+      "aria-pressed",
+      String(currentView === "docker"),
+    );
+    element("#terminal-tool").setAttribute(
+      "aria-pressed",
+      String(!layout.terminalHidden),
+    );
+  };
   const apply = () => {
     workspace.style.setProperty("--sidebar", `${layout.sidebar}px`);
     workspace.style.setProperty(
@@ -250,6 +351,7 @@ export function mountWorkspace(
       "aria-valuenow",
       String(layout.terminal),
     );
+    updateRail();
     saveLayout(layout);
   };
   apply();
@@ -501,32 +603,60 @@ export function mountWorkspace(
     docker.show(session, currentView === "docker");
     browser.show(session);
     editor?.show(active);
+    if (currentView === "documents" && !(editor?.hasTabs?.(active) ?? false))
+      view("overview");
     transfers.show(active);
     const connectButton = element<HTMLButtonElement>("#connect-selected");
-    connectButton.textContent =
-      session?.state === "connected"
-        ? "Explorar arquivos"
-        : profile()
-          ? `Conectar a ${profile()!.name}`
-          : "Nova conexão";
-    connectButton.onclick = () => {
-      if (current()?.state === "connected") {
+    const sessionProfile = session
+      ? profiles.find((p) => p.id === session.profile.id)
+      : undefined;
+    if (session?.state === "connected") {
+      connectButton.textContent = "Explorar arquivos";
+      connectButton.disabled = false;
+      connectButton.onclick = () => {
         sidebarMode = "files";
         layout.sidebarHidden = false;
         apply();
         drawContext();
         element(".file-viewport").focus();
-        return;
-      }
+      };
+    } else if (
+      session?.state === "connecting" ||
+      session?.state === "host_pending"
+    ) {
+      connectButton.textContent =
+        session.state === "connecting"
+          ? "Conectando…"
+          : "Aguardando confirmação…";
+      connectButton.disabled = true;
+      connectButton.onclick = null;
+    } else if (session) {
+      connectButton.textContent = sessionProfile
+        ? `Reconectar a ${sessionProfile.name}`
+        : "Perfil removido";
+      connectButton.disabled = !sessionProfile;
+      connectButton.onclick = () => {
+        if (sessionProfile) connectProfile(sessionProfile);
+      };
+    } else {
       const p = profile();
-      if (p) connectProfile(p);
-      else newProfile();
-    };
+      connectButton.textContent = p ? `Conectar a ${p.name}` : "Nova conexão";
+      connectButton.disabled = false;
+      connectButton.onclick = () => {
+        const currentProfile = profile();
+        if (currentProfile) connectProfile(currentProfile);
+        else newProfile();
+      };
+    }
     element<HTMLButtonElement>("#disconnect").disabled =
       !session ||
       !["connected", "connecting", "host_pending"].includes(session.state);
+    const closeButton = element<HTMLButtonElement>("#close-session");
+    closeButton.hidden = !session;
+    closeButton.disabled = !session;
     element<HTMLButtonElement>("#new-terminal").disabled =
       session?.state !== "connected" || !pool;
+    updateRail();
     pool?.show(active);
   }
   element<HTMLButtonElement>("#disconnect").onclick = () =>
@@ -536,6 +666,9 @@ export function mountWorkspace(
         await poll();
       }
     });
+  element<HTMLButtonElement>("#close-session").onclick = () => {
+    if (active) closeSession(active);
+  };
   element<HTMLButtonElement>("#new-terminal").onclick = () => {
     if (active && pool) void pool.open(active);
   };
@@ -546,6 +679,7 @@ export function mountWorkspace(
     pool?.interrupt();
   const view = (name: string) => {
     currentView = name;
+    editor?.setActiveView?.(name === "documents");
     docker.show(current(), name === "docker");
     element("#overview").hidden = name !== "overview";
     element("#docker-view").hidden = name !== "docker";
@@ -557,6 +691,7 @@ export function mountWorkspace(
       name === "overview",
     );
     element("#docker-tab").classList.toggle("tab-active", name === "docker");
+    updateRail();
   };
   for (const id of ["overview-tool", "overview-tab"])
     element<HTMLButtonElement>(`#${id}`).onclick = () => view("overview");
@@ -621,7 +756,7 @@ export function mountWorkspace(
       const next = JSON.stringify(sessions);
       if (signature !== next) {
         signature = next;
-        if (active && !sessions.some((s) => s.id === active))
+        if (!active || !sessions.some((s) => s.id === active))
           active = sessions[0]?.id;
         drawSessions();
         drawProfiles();
@@ -648,6 +783,16 @@ export function mountWorkspace(
       polling = false;
     }
   }
+  const updateTerminalActions = (state: {
+    hasActive: boolean;
+    hasSelection: boolean;
+  }) => {
+    if (!alive) return;
+    element<HTMLButtonElement>("#copy-terminal").disabled = !state.hasSelection;
+    element<HTMLButtonElement>("#paste-terminal").disabled = !state.hasActive;
+    element<HTMLButtonElement>("#interrupt-terminal").disabled =
+      !state.hasActive;
+  };
   void import("../features/terminal/live")
     .then((module) => {
       if (!alive) return;
@@ -656,6 +801,7 @@ export function mountWorkspace(
         element("#terminal-tabs"),
         element("#terminal-surface"),
         report,
+        updateTerminalActions,
       );
       pool.show(active);
       drawContext();
@@ -672,19 +818,25 @@ export function mountWorkspace(
       event.target.closest(".xterm")
     )
       return;
-    if ((event.metaKey || event.ctrlKey) && event.key === "b") {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey)
+      return;
+    const key = event.key.toLowerCase();
+    if (key === "b") {
       event.preventDefault();
       toggleSide();
-    }
-    if ((event.metaKey || event.ctrlKey) && event.key === "j") {
+    } else if (key === "j") {
       event.preventDefault();
       toggleTerminal();
+    } else if (key === "k" && !root.querySelector("dialog[open]")) {
+      event.preventDefault();
+      element<HTMLButtonElement>("#connection-switcher").click();
     }
   };
   window.addEventListener("keydown", shortcut);
   window.addEventListener("resize", apply);
   const dispose = () => {
     alive = false;
+    toasts.dispose();
     picker.dispose();
     docker.dispose();
     browser.dispose();

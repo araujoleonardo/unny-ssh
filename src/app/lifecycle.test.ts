@@ -1,5 +1,11 @@
 import { test, expect, vi } from "vitest";
-import { IdleLock, LockCoordinator } from "./lifecycle";
+import {
+  IdleLock,
+  LockCoordinator,
+  VisibilityLock,
+  lockOnHidePolicy,
+  saveLockOnHidePolicy,
+} from "./lifecycle";
 test("only local activity resets idle time and a suspended clock locks on resume", () => {
   let now = 0;
   const lock = vi.fn();
@@ -72,4 +78,49 @@ test("capture failure retains models and does not claim that locking succeeded",
   expect(finish).not.toHaveBeenCalled();
   expect(restore).toHaveBeenCalledOnce();
   expect(failed).toHaveBeenCalledOnce();
+});
+test("visibility lock honors off, delayed grace period, and immediate policies", () => {
+  vi.useFakeTimers();
+  try {
+    let policy: "off" | "delay" | "immediate" = "delay";
+    const lock = vi.fn();
+    const guard = new VisibilityLock(() => policy, lock, 30_000);
+
+    guard.update(true);
+    vi.advanceTimersByTime(20_000);
+    guard.update(false);
+    vi.advanceTimersByTime(20_000);
+    expect(lock).not.toHaveBeenCalled();
+
+    guard.update(true);
+    vi.advanceTimersByTime(30_000);
+    expect(lock).toHaveBeenCalledTimes(1);
+
+    policy = "off";
+    guard.update(true);
+    vi.advanceTimersByTime(60_000);
+    expect(lock).toHaveBeenCalledTimes(1);
+
+    policy = "immediate";
+    guard.update(true);
+    expect(lock).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+test("lock-on-hide policy defaults to delay and persists valid choices", () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => storage.get(k) ?? null,
+    setItem: (k: string, v: string) => storage.set(k, v),
+  });
+  try {
+    expect(lockOnHidePolicy()).toBe("delay");
+    saveLockOnHidePolicy("off");
+    expect(lockOnHidePolicy()).toBe("off");
+    saveLockOnHidePolicy("immediate");
+    expect(lockOnHidePolicy()).toBe("immediate");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

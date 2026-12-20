@@ -36,19 +36,58 @@ export class TransferPanel {
   private snapshots = new Map<string, TransferSnapshot>();
   private decisions = new Set<string>();
   private owner: string | undefined;
+  private collapsed = false;
   private alive = true;
   private unlisten: UnlistenFn[] = [];
+  private overlay: HTMLElement;
   constructor(
     private generation: number,
     private container: HTMLElement,
     private report: (message: string) => void,
     private uploaded: (session: string) => void,
     private uploadTarget: () =>
-      { session: string; directory: RemoteEntry } | undefined,
+      | { session: string; directory: RemoteEntry }
+      | undefined,
   ) {
     container.innerHTML =
-      '<div class="transfer-heading"><h2>Transferências</h2><small>Downloads saem da proteção do cofre</small></div><div class="transfer-list" aria-live="polite"></div>';
+      '<div class="transfer-heading"><h2 class="transfer-title">Transferências</h2><small>Downloads saem da proteção do cofre</small><div class="transfer-controls"><button type="button" class="clear-transfers" disabled>Limpar concluídas</button><button type="button" class="toggle-transfers" aria-expanded="true">Recolher</button></div></div><div class="transfer-list" aria-live="polite"></div>';
+    container.querySelector<HTMLButtonElement>(".clear-transfers")!.onclick =
+      () => this.clearFinished();
+    container.querySelector<HTMLButtonElement>(".toggle-transfers")!.onclick =
+      () => {
+        this.collapsed = !this.collapsed;
+        this.draw();
+      };
+    this.overlay = document.createElement("div");
+    this.overlay.className = "drop-overlay";
+    this.overlay.hidden = true;
+    this.overlay.setAttribute("aria-live", "polite");
+    document.body.append(this.overlay);
+    const showOverlay = () => {
+      if (!this.alive) return;
+      const target = this.uploadTarget();
+      this.overlay.textContent = target
+        ? `Solte os arquivos para enviar para ${target.directory.path}`
+        : "Conecte uma sessão SFTP e selecione uma pasta para enviar arquivos.";
+      this.overlay.hidden = false;
+    };
+    const hideOverlay = () => {
+      this.overlay.hidden = true;
+    };
+    void listen("tauri://drag-enter", showOverlay).then((stop) => {
+      if (this.alive) this.unlisten.push(stop);
+      else stop();
+    });
+    void listen("tauri://drag-leave", hideOverlay).then((stop) => {
+      if (this.alive) this.unlisten.push(stop);
+      else stop();
+    });
+    void listen("tauri://drag-drop", hideOverlay).then((stop) => {
+      if (this.alive) this.unlisten.push(stop);
+      else stop();
+    });
     void listen<LocalSelection[]>("local-files-selected", (event) => {
+      hideOverlay();
       const target = this.uploadTarget();
       if (target && this.alive)
         void choose(
@@ -74,12 +113,20 @@ export class TransferPanel {
       if (this.alive) this.unlisten.push(stop);
       else stop();
     });
-    void listen<unknown>("local-files-error", (event) =>
-      this.report(safeError(event.payload)),
-    ).then((stop) => {
+    void listen<unknown>("local-files-error", (event) => {
+      hideOverlay();
+      this.report(safeError(event.payload));
+    }).then((stop) => {
       if (this.alive) this.unlisten.push(stop);
       else stop();
     });
+  }
+  clearFinished() {
+    for (const [id, snapshot] of this.snapshots) {
+      if (snapshot.sessionId === this.owner && !activeTransfer(snapshot))
+        this.snapshots.delete(id);
+    }
+    this.draw();
   }
   show(session: string | undefined) {
     this.owner = session;
@@ -242,6 +289,24 @@ export class TransferPanel {
       .slice(-64)
       .reverse();
     this.container.hidden = items.length === 0;
+    const activeCount = items.filter((s) => activeTransfer(s)).length;
+    const title = this.container.querySelector<HTMLElement>(".transfer-title");
+    if (title)
+      title.textContent = activeCount
+        ? `Transferências (${activeCount} ativa${activeCount > 1 ? "s" : ""} · ${items.length})`
+        : `Transferências (${items.length})`;
+    const clearButton =
+      this.container.querySelector<HTMLButtonElement>(".clear-transfers");
+    if (clearButton) clearButton.disabled = items.length === activeCount;
+    const toggleButton =
+      this.container.querySelector<HTMLButtonElement>(".toggle-transfers");
+    if (toggleButton) {
+      toggleButton.textContent = this.collapsed ? "Expandir" : "Recolher";
+      toggleButton.setAttribute("aria-expanded", String(!this.collapsed));
+    }
+    list.hidden = this.collapsed;
+    this.container.classList.toggle("is-collapsed", this.collapsed);
+    if (this.collapsed) return;
     for (const snapshot of items) {
       const row = document.createElement("div");
       row.className = `transfer-row transfer-${snapshot.state}`;
@@ -297,6 +362,7 @@ export class TransferPanel {
   }
   dispose() {
     this.alive = false;
+    this.overlay.remove();
     this.unlisten.forEach((stop) => stop());
     void this.cancelAll();
   }

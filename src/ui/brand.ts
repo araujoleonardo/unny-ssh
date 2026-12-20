@@ -1,23 +1,20 @@
-import logo from "../assets/identidade/logo.png";
-import compactLogo from "../assets/identidade/logo-reduzida.png";
-import mark from "../assets/identidade/icone.png";
+import logo from "../assets/identidade/unny-ssh-logo-fundo-escuro.svg";
+import symbol from "../assets/identidade/unny-ssh-simbolo-fundo-escuro.svg";
+import mark from "../assets/identidade/unny-ssh-icone.svg";
 
 const variants = {
-  full: { url: logo, width: 1448, height: 1086, viewBox: "230 425 1000 235" },
-  compact: {
-    url: compactLogo,
-    width: 1254,
-    height: 1254,
-    viewBox: "350 420 550 370",
-  },
-  mark: { url: mark, width: 1254, height: 1254, viewBox: "225 250 800 800" },
+  full: { url: logo, width: 408, height: 96 },
+  compact: { url: symbol, width: 112, height: 96 },
+  mark: { url: mark, width: 128, height: 128 },
 };
 
-/** Frame the supplied artwork's transparent margins without modifying the files. */
+/** Render vector brand assets from the visual identity kit. */
 export function brand(
   variant: keyof typeof variants = "full",
   decorative = false,
 ) {
   const asset = variants[variant];
-  return `<svg class="brand brand-${variant}" viewBox="${asset.viewBox}" ${decorative ? 'aria-hidden="true"' : 'role="img" aria-label="unny-ssh"'} focusable="false"><image href="${asset.url}" width="${asset.width}" height="${asset.height}" /></svg>`;
+  const alt = decorative ? "" : "unny-ssh";
+  const aria = decorative ? ' aria-hidden="true"' : "";
+  return `<img class="brand brand-${variant}" src="${asset.url}" width="${asset.width}" height="${asset.height}" alt="${alt}"${aria} draggable="false" />`;
 }

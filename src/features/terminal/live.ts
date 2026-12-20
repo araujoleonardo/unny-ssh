@@ -11,11 +11,17 @@ import { safeError } from "../../ipc/client";
 import type { TerminalEvent } from "../../ipc/contracts";
 import "@xterm/xterm/css/xterm.css";
 import { TerminalOrder } from "./protocol";
+export interface TerminalToolbarState {
+  hasActive: boolean;
+  hasSelection: boolean;
+}
 interface View {
   localId: string;
   id?: string;
   sessionId: string;
   name: string;
+  container?: DockerResource;
+  directory?: RemoteEntry;
   terminal: Terminal;
   fit: FitAddon;
   element: HTMLElement;
@@ -36,7 +42,14 @@ export class TerminalPool {
     private tabs: HTMLElement,
     private surface: HTMLElement,
     private report: (text: string) => void,
+    private onStateChange?: (state: TerminalToolbarState) => void,
   ) {}
+  private notifyState() {
+    const view = this.current();
+    const hasActive = !!view && view.state === "active";
+    const hasSelection = !!view && !!view.terminal.hasSelection?.();
+    this.onStateChange?.({ hasActive, hasSelection });
+  }
   show(sessionId: string | undefined) {
     this.session = sessionId;
     this.draw();
@@ -84,6 +97,8 @@ export class TerminalPool {
         : directory
           ? `Terminal · ${directory.name}`
           : `Terminal ${number}`,
+      container,
+      directory,
       terminal,
       fit,
       element,
@@ -140,6 +155,7 @@ export class TerminalPool {
     const binary = terminal.onBinary((text) =>
       send(Uint8Array.from(text, (c) => c.charCodeAt(0))),
     );
+    const selection = terminal.onSelectionChange?.(() => this.notifyState());
     let resizeTimer: ReturnType<typeof setTimeout> | undefined;
     const resize = terminal.onResize(({ cols, rows }) => {
       clearTimeout(resizeTimer);
@@ -184,6 +200,7 @@ export class TerminalPool {
       view.observer.disconnect();
       data.dispose();
       binary.dispose();
+      selection?.dispose();
       resize.dispose();
       osc52.dispose();
       osc8.dispose();
@@ -198,6 +215,7 @@ export class TerminalPool {
         if (view.state === "opening") {
           view.state = "active";
           terminal.options.disableStdin = false;
+          this.notifyState();
         }
         view.lastData = Date.now();
         terminal.write(Uint8Array.from(event.bytes), () => {
@@ -275,7 +293,16 @@ export class TerminalPool {
       close.textContent = "×";
       close.setAttribute("aria-label", `Fechar ${view.name}`);
       close.onclick = () => this.close(view.localId);
-      group.append(button, close);
+      group.append(button);
+      if (view.state === "closed" || view.state === "error") {
+        const reopen = document.createElement("button");
+        reopen.className = "terminal-reopen";
+        reopen.textContent = "Reabrir";
+        reopen.setAttribute("aria-label", `Reabrir ${view.name}`);
+        reopen.onclick = () => this.reopen(view.localId);
+        group.append(reopen);
+      }
+      group.append(close);
       this.tabs.append(group);
       if (selected && view.element.clientWidth && view.element.clientHeight)
         view.fit.fit();
@@ -284,6 +311,14 @@ export class TerminalPool {
       "terminal-empty",
       ![...this.views.values()].some((v) => v.sessionId === this.session),
     );
+    this.notifyState();
+  }
+  reopen(localId: string) {
+    const view = this.views.get(localId);
+    if (!view) return;
+    const { sessionId, container, directory } = view;
+    this.close(localId);
+    void this.open(sessionId, container, directory);
   }
   refresh() {
     for (const view of this.views.values()) {

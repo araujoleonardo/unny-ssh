@@ -89,6 +89,12 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            if let (Some(window), Some(icon)) = (
+                app.get_webview_window("main"),
+                app.default_window_icon().cloned(),
+            ) {
+                let _ = window.set_icon(icon);
+            }
             adapters::power::watch(app.handle().clone());
             let dir = app.path().app_local_data_dir()?.join("vault");
             #[cfg(debug_assertions)]

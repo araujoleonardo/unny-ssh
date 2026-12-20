@@ -54,19 +54,21 @@ workspace SSH nativo; use `npm run tauri dev` para validar esses fluxos.
 
 ## Identidade visual
 
-Os arquivos originais ficam em `src/assets/identidade/`:
+Os arquivos vetoriais ativos da marca ficam em `src/assets/identidade/`,
+originados do kit em `unny-ssh-kit-visual/`:
 
-- `logo.png`: marca horizontal nas telas do cofre e na prévia web.
-- `logo-reduzida.png`: marca na tela inicial do workspace.
-- `icone.png`: símbolo no seletor sem sessão, favicon e fonte dos ícones desktop.
+- `unny-ssh-logo-fundo-escuro.svg`: assinatura horizontal (`408×96`) nas telas
+  do cofre e na prévia web.
+- `unny-ssh-simbolo-fundo-escuro.svg`: símbolo curto (`112×96`) na tela inicial
+  do workspace.
+- `unny-ssh-icone.svg` (e fallback `unny-ssh-icone-32.png`): ícone com moldura
+  no seletor sem sessão e favicon.
 
-`src/ui/brand.ts` centraliza a aplicação das imagens. As margens transparentes
-são enquadradas por viewports SVG, preservando os PNGs fornecidos e as proporções.
-As sessões mantêm suas iniciais coloridas para diferenciar os servidores.
+`src/ui/brand.ts` centraliza a renderização das variantes `full`, `compact` e
+`mark`. As sessões mantêm suas iniciais coloridas para diferenciar servidores.
 
-Os arquivos PNG, ICO e ICNS em `src-tauri/icons/` foram gerados com o comando
-`tauri icon`, usando `src/assets/identidade/icone.png` como fonte. Ao atualizar a
-arte, regenere os ícones desktop e recompile o pacote. Os ícones de ações e
+Os arquivos PNG, ICO e ICNS em `src-tauri/icons/` foram atualizados com os
+ícones com moldura do kit (`unny-ssh-kit-visual/icones/`). Os ícones de ações e
 navegação continuam usando Lucide.
 
 A escala de controles e os ajustes de proporção/alinhamento estão descritos na

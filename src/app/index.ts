@@ -1,5 +1,17 @@
 import { brand } from "../ui/brand";
-import { LockCoordinator, IdleLock, lockMinutes } from "./lifecycle";
+import {
+  enhancePasswordInputs,
+  resetPasswordVisibility,
+} from "../ui/password";
+import {
+  LockCoordinator,
+  IdleLock,
+  VisibilityLock,
+  lockMinutes,
+  lockOnHidePolicy,
+  saveLockOnHidePolicy,
+  type HideLockPolicy,
+} from "./lifecycle";
 import { workspaceLock, recoverLock } from "../ipc/lifecycle";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -54,6 +66,9 @@ const idle = new IdleLock(
     if (status.state === "unlocked") void lock();
   },
 );
+const visibilityLock = new VisibilityLock(lockOnHidePolicy, () => {
+  if (status.state === "unlocked") void lock();
+});
 const demos = ["Sandbox", "Staging"];
 let active = 0;
 let workspaceView: "editor" | "docker" = "editor";
@@ -61,6 +76,7 @@ let workspaceView: "editor" | "docker" = "editor";
 function showStatus(next: VaultStatus) {
   if (next.generation < status.generation) return;
   status = next;
+  if (next.state !== "unlocked") visibilityLock.cancel();
   idle.reset();
   render();
 }
@@ -71,14 +87,27 @@ function openVaultDialog(mode: VaultMode) {
   const dialog = document.createElement("dialog");
   dialog.setAttribute(
     "aria-label",
-    mode === "reset" ? "Redefinir cofre" : "Trocar senha mestra",
+    mode === "reset" ? "Redefinir cofre" : "Configurações do cofre",
   );
   dialog.innerHTML =
     '<button class="dialog-close" aria-label="Fechar diálogo">×</button><div class="dialog-content"></div>';
-  vaultForm(dialog.querySelector(".dialog-content")!, mode, (next) => {
+  const content = dialog.querySelector<HTMLElement>(".dialog-content")!;
+  vaultForm(content, mode, (next) => {
     dialog.close();
     showStatus(next);
   });
+  if (mode === "change_password") {
+    const prefs = document.createElement("section");
+    prefs.className = "vault-preferences";
+    prefs.innerHTML =
+      '<h2>Proteção ao ocultar a janela</h2><label class="vault-pref-field">Ao minimizar ou ocultar o aplicativo<select id="lock-on-hide"><option value="delay">Bloquear após 30 s oculta (padrão)</option><option value="off">Não bloquear ao ocultar (apenas inatividade)</option><option value="immediate">Bloquear imediatamente</option></select></label><small>Suspensão do sistema e o atalho de bloqueio sempre protegem o cofre imediatamente.</small>';
+    const select = prefs.querySelector<HTMLSelectElement>("#lock-on-hide")!;
+    select.value = lockOnHidePolicy();
+    select.onchange = () => {
+      saveLockOnHidePolicy(select.value as HideLockPolicy);
+    };
+    content.append(prefs);
+  }
   dialog.querySelector("button")!.onclick = () => dialog.close();
   dialog.onclose = () => {
     dialog.remove();
@@ -96,7 +125,9 @@ function failedLockForm(container: HTMLElement) {
   const form = container.querySelector("form")!,
     input = form.querySelector("input")!,
     error = form.querySelector<HTMLElement>(".form-error")!;
+  enhancePasswordInputs(form);
   const recover = async (discard: boolean) => {
+    resetPasswordVisibility(form);
     const password = input.value;
     input.value = "";
     form.querySelectorAll("button").forEach((b) => (b.disabled = true));
@@ -112,7 +143,7 @@ function failedLockForm(container: HTMLElement) {
     e.preventDefault();
     void recover(false);
   };
-  form.querySelector<HTMLButtonElement>('[type="button"]')!.onclick = () => {
+  form.querySelector<HTMLButtonElement>("button.danger")!.onclick = () => {
     if (input.reportValidity()) void recover(true);
   };
   input.focus();
@@ -190,6 +221,18 @@ function render() {
     const term = root.querySelector<HTMLElement>("#terminal-divider")!;
     side.setAttribute("aria-valuenow", String(layout.sidebar));
     term.setAttribute("aria-valuenow", String(layout.terminal));
+    root
+      .querySelector("#connections-tool")
+      ?.setAttribute("aria-pressed", String(!layout.sidebarHidden));
+    root
+      .querySelector("#editor-tool")
+      ?.setAttribute("aria-pressed", String(workspaceView === "editor"));
+    root
+      .querySelector("#docker-tool")
+      ?.setAttribute("aria-pressed", String(workspaceView === "docker"));
+    root
+      .querySelector("#terminal-tool")
+      ?.setAttribute("aria-pressed", String(!layout.terminalHidden));
     saveLayout(layout);
   };
   apply();
@@ -319,12 +362,13 @@ function render() {
           "Não foi possível carregar o terminal local.";
     });
   const shortcut = (event: KeyboardEvent) => {
-    if (event.metaKey || event.ctrlKey) {
-      if (event.key === "b") {
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+      const key = event.key.toLowerCase();
+      if (key === "b") {
         event.preventDefault();
         toggleSide();
       }
-      if (event.key === "j") {
+      if (key === "j") {
         event.preventDefault();
         toggleTerminal();
       }
@@ -361,7 +405,8 @@ export async function start() {
       if (native && status.state === "unlocked") idle.tick();
     }, 1000);
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && status.state === "unlocked") void lock();
+      if (status.state === "unlocked") visibilityLock.update(document.hidden);
+      else visibilityLock.cancel();
     });
     if (native)
       void listen("app-suspend", () => {

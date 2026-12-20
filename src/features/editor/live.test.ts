@@ -54,7 +54,7 @@ vi.mock("../../ipc/files", () => ({
   releaseFiles: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("../files/dialogs", () => ({ choose: vi.fn() }));
-import { EditorPool } from "./live";
+import { EditorPool, languageFor } from "./live";
 import * as api from "../../ipc/files";
 import { choose } from "../files/dialogs";
 const entry = {
@@ -238,4 +238,46 @@ test("a draft response after session closure cannot recreate an orphan tab", asy
   expect(pool.capture()).toEqual([]);
   expect(api.releaseFiles).toHaveBeenCalledWith(1, "s", "late-doc");
   pool.dispose();
+});
+
+test("tab active highlight follows view state, save disables when clean, and closing last tab notifies onEmpty", async () => {
+  const strip = document.createElement("div");
+  const onEmpty = vi.fn();
+  const pool = new EditorPool(
+    1,
+    strip,
+    document.createElement("div"),
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+    onEmpty,
+  );
+  pool.show("s");
+  await pool.open("s", entry);
+  const tabButton = () => strip.querySelector<HTMLButtonElement>(".document-tab button")!;
+  const saveButton = () => strip.querySelector<HTMLButtonElement>(":scope > button")!;
+  expect(tabButton().classList.contains("tab-active")).toBe(true);
+  expect(saveButton().disabled).toBe(true);
+  expect(saveButton().textContent).toBe("Salvo");
+
+  pool.setActiveView(false);
+  expect(tabButton().classList.contains("tab-active")).toBe(false);
+
+  fake.models[0].setValue("edited");
+  expect(saveButton().disabled).toBe(false);
+  expect(saveButton().textContent).toBe("Salvar");
+
+  vi.mocked(choose).mockResolvedValue("discard");
+  strip.querySelector<HTMLButtonElement>(".document-tab button + button")!.click();
+  await vi.waitFor(() => expect(onEmpty).toHaveBeenCalledOnce());
+  expect(pool.hasTabs("s")).toBe(false);
+  pool.dispose();
+});
+
+test("languageFor normalizes casing and common server configuration filenames", () => {
+  expect(languageFor("README.MD")).toBe("markdown");
+  expect(languageFor("Dockerfile")).toBe("dockerfile");
+  expect(languageFor(".env.production")).toBe("shell");
+  expect(languageFor("nginx.conf")).toBe("ini");
+  expect(languageFor("docker-compose.YML")).toBe("yaml");
 });

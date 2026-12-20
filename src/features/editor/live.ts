@@ -17,27 +17,68 @@ type Tab = {
   busy: boolean;
   change: monaco.IDisposable;
 };
-function languageFor(name: string) {
+export function languageFor(name: string) {
+  const lower = name.toLowerCase();
+  const base = lower.split("/").pop() ?? lower;
+  if (base === "dockerfile" || base.startsWith("dockerfile."))
+    return "dockerfile";
+  if (
+    base === ".env" ||
+    base.startsWith(".env.") ||
+    base === ".bashrc" ||
+    base === ".zshrc" ||
+    base === ".profile"
+  )
+    return "shell";
+  const ext = base.includes(".") ? (base.split(".").pop() ?? "") : "";
   return (
     (
       {
         sh: "shell",
+        bash: "shell",
+        zsh: "shell",
         json: "json",
+        jsonc: "json",
         yaml: "yaml",
         yml: "yaml",
         js: "javascript",
+        mjs: "javascript",
+        cjs: "javascript",
+        jsx: "javascript",
         ts: "typescript",
+        mts: "typescript",
+        tsx: "typescript",
         css: "css",
+        scss: "scss",
         html: "html",
+        htm: "html",
+        xml: "xml",
+        svg: "xml",
         md: "markdown",
+        markdown: "markdown",
+        ini: "ini",
+        conf: "ini",
+        cfg: "ini",
+        toml: "ini",
+        py: "python",
+        sql: "sql",
+        rs: "rust",
+        go: "go",
+        php: "php",
+        rb: "ruby",
+        java: "java",
+        c: "c",
+        h: "c",
+        cpp: "cpp",
       } as Record<string, string>
-    )[name.split(".").pop() ?? ""] ?? "plaintext"
+    )[ext] ?? "plaintext"
   );
 }
 export class EditorPool {
   private tabs: Tab[] = [];
   private active?: Tab;
   private session?: string;
+  private viewActive = true;
   private alive = true;
   private pending = new Set<string>();
   private editor: monaco.editor.IStandaloneCodeEditor;
@@ -48,6 +89,7 @@ export class EditorPool {
     private report: (s: string) => void,
     private reveal: () => void,
     private download: (s: string, e: RemoteEntry) => void,
+    private onEmpty?: () => void,
   ) {
     this.editor = monaco.editor.create(host, {
       theme: "islands",
@@ -171,10 +213,19 @@ export class EditorPool {
   }
   private select(tab: Tab) {
     this.active = tab;
+    this.viewActive = true;
     this.editor.setModel(tab.model);
     this.reveal();
     this.draw();
     this.editor.focus();
+  }
+  setActiveView(active: boolean) {
+    if (this.viewActive === active) return;
+    this.viewActive = active;
+    this.draw();
+  }
+  hasTabs(session = this.session) {
+    return !!session && this.tabs.some((t) => t.session === session);
   }
   show(session?: string) {
     this.session = session;
@@ -318,6 +369,8 @@ export class EditorPool {
     }
     this.remove(tab);
     this.show(this.session);
+    if (tab.session === this.session && !this.hasTabs(this.session))
+      this.onEmpty?.();
   }
   private remove(tab: Tab) {
     tab.change.dispose();
@@ -333,6 +386,8 @@ export class EditorPool {
     for (const tab of [...this.tabs])
       if (tab.session === session) this.remove(tab);
     this.show(this.session);
+    if (session === this.session && !this.hasTabs(this.session))
+      this.onEmpty?.();
   }
   private draw() {
     if (!this.alive) return;
@@ -342,7 +397,9 @@ export class EditorPool {
       group.className = "document-tab";
       const select = document.createElement("button"),
         close = document.createElement("button");
-      select.className = tab === this.active ? "tab-active" : "";
+      const current = this.viewActive && tab === this.active;
+      select.className = current ? "tab-active" : "";
+      select.setAttribute("aria-pressed", String(current));
       select.textContent = `${tab.doc.entry.name}${this.dirty(tab) ? " ●" : ""}${tab.busy ? " …" : ""}`;
       select.title = tab.doc.entry.path;
       select.onclick = () => this.select(tab);
@@ -354,8 +411,15 @@ export class EditorPool {
     }
     if (this.active && this.active.session === this.session) {
       const save = document.createElement("button");
-      save.textContent = "Salvar";
-      save.disabled = this.active.busy;
+      const dirty = this.dirty(this.active);
+      const mod = navigator.userAgent.includes("Mac") ? "Cmd" : "Ctrl";
+      save.textContent = this.active.busy
+        ? "Salvando…"
+        : dirty
+          ? "Salvar"
+          : "Salvo";
+      save.title = `Salvar arquivo (${mod}+S)`;
+      save.disabled = this.active.busy || !dirty;
       save.onclick = () => void this.save();
       this.strip.append(save);
     }

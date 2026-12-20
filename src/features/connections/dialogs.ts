@@ -1,5 +1,9 @@
 import * as api from "../../ipc/connections";
 import { safeError } from "../../ipc/client";
+import {
+  enhancePasswordInputs,
+  resetPasswordVisibility,
+} from "../../ui/password";
 import type {
   Profile,
   ProfileInput,
@@ -18,6 +22,7 @@ export function dialog(title: string) {
   element.querySelector<HTMLButtonElement>("button")!.onclick = () =>
     element.close();
   element.onclose = () => {
+    resetPasswordVisibility(element);
     for (const input of element.querySelectorAll<HTMLInputElement>(
       'input[type="password"]',
     ))
@@ -50,6 +55,7 @@ function credentialFields(
       : mode === "key"
         ? '<button type="button" class="import-key">Selecionar chave privada…</button><p class="import-name muted" role="status">Nenhuma chave selecionada</p><label>Passphrase (se houver)<input name="passphrase" type="password" autocomplete="off" maxlength="4096"></label>'
         : '<p class="muted">O SSH Agent nativo fornece a assinatura. Nenhuma chave será copiada para o aplicativo.</p>';
+  enhancePasswordInputs(container);
   let keyImport: string | undefined;
   const button = container.querySelector<HTMLButtonElement>(".import-key");
   if (button)
@@ -70,6 +76,7 @@ function credentialFields(
       }
     };
   return (): CredentialInput | undefined => {
+    resetPasswordVisibility(container);
     if (mode === "agent") return undefined;
     if (mode === "password") {
       const input = container.querySelector<HTMLInputElement>("input")!;

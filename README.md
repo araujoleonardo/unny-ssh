@@ -34,9 +34,11 @@ Não existe recuperação de senha. O botão **Cofre desbloqueado** permite troc
 senha; **Bloquear** protege rascunhos automaticamente e encerra sessões,
 terminais, transferências e acompanhamentos Docker. O seletor **Bloquear após**
 configura a inatividade entre 1 e 240 minutos (padrão 15). Só interação local
-reinicia o relógio; saída remota não o mantém aberto. A ocultação da janela e a
-retomada após uma pausa do relógio também protegem o contexto; macOS recebe
-notificações nativas de suspensão/desligamento.
+reinicia o relógio; saída remota não o mantém aberto. A política ao ocultar a
+janela pode ser ajustada nas configurações do cofre (padrão: bloquear após 30 s
+oculta, podendo alternar para desativado ou imediato). A retomada após uma pausa
+do relógio e as notificações nativas de suspensão/desligamento no macOS continuam
+protegendo o contexto imediatamente.
 
 Documentos dirty são capturados em blobs individuais criptografados em
 `vault/drafts/`, com nomes opacos. O índice é publicado somente após os blobs.
@@ -68,8 +70,9 @@ Arraste os divisores ou use suas setas de teclado para redimensionar os painéis
 terminal; **Restaurar layout** recupera as dimensões iniciais. Só preferências de
 layout e tempo de inatividade são gravadas fora do cofre.
 
-- macOS: `Cmd+B` alterna a lateral, `Cmd+J` alterna o terminal e `Cmd+Shift+L` bloqueia.
-- Windows/Linux: `Ctrl+B`, `Ctrl+J` e `Ctrl+Shift+L`, respectivamente.
+- macOS: `Cmd+B` alterna a lateral, `Cmd+J` alterna o terminal, `Cmd+K` abre o
+  seletor de conexões e `Cmd+Shift+L` bloqueia.
+- Windows/Linux: `Ctrl+B`, `Ctrl+J`, `Ctrl+K` e `Ctrl+Shift+L`, respectivamente.
 
 ## Conexões SSH e terminal
 

@@ -1013,8 +1013,36 @@ dialog h1 {
 }
 .transfer-heading {
   display: flex;
-  gap: 15px;
-  align-items: baseline;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.transfer-controls {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#transfer-panel.is-collapsed {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.drop-overlay {
+  position: fixed;
+  left: 50%;
+  bottom: 42px;
+  transform: translateX(-50%);
+  z-index: 1200;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px dashed var(--accent);
+  background: #1d2536f2;
+  color: #e0e9ff;
+  font-size: 12px;
+  box-shadow: 0 12px 32px #0008;
+  pointer-events: none;
+  max-width: calc(100vw - 32px);
+  overflow-wrap: anywhere;
 }
 .transfer-heading h2 {
   font-size: 12px;
@@ -1171,10 +1199,26 @@ dialog h1 {
   font:
     10px Menlo,
     monospace;
-  color: #b5ceb0;
+  color: #c5cbe0;
   padding: 4px 8px;
-  background: #333f36;
+  background: #2d3240;
   border-radius: 5px;
+}
+.resource-state.state-running {
+  color: #b5e0be;
+  background: #233829;
+}
+.resource-state.state-warning {
+  color: #f2cf94;
+  background: #3d311f;
+}
+.resource-state.state-stopped {
+  color: #f4b4b4;
+  background: #422427;
+}
+.resource-state.state-neutral {
+  color: #c5cbe0;
+  background: #2d3240;
 }
 .docker-resource code {
   font-size: 10px;
@@ -1195,10 +1239,25 @@ dialog h1 {
   font-size: 11px;
   padding: 6px 9px;
 }
-.docker-job {
-  margin: 12px 0;
+.docker-jobs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
   border-top: 1px solid #3c4253;
-  padding: 12px 0;
+}
+.docker-jobs-header h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #c8ccd6;
+}
+.docker-job {
+  margin: 10px 0;
+  border-top: 1px solid #303440;
+  padding: 10px 0;
 }
 .docker-job summary {
   font-size: 12px;
@@ -1249,7 +1308,7 @@ dialog h1 {
   color: #bcbec4;
   background: #252729;
   --surface: #181a1c;
-  --muted: #85878d;
+  --muted: #989ca6;
   --line: #303236;
   --accent: #7d9cec;
 }
@@ -1396,6 +1455,9 @@ dialog h1 {
 .live-workspace .profile-select small {
   color: var(--muted);
 }
+.live-workspace .profile-row.selected .profile-select small {
+  color: #b0b4be;
+}
 .live-workspace .profile-actions {
   padding: 0 8px 6px;
   border-bottom: 1px solid #282a2e;
@@ -1411,8 +1473,8 @@ dialog h1 {
 .live-workspace .file-actions button {
   padding: 4px 6px;
 }
-.live-workspace [data-action="up"] .ui-icon {
-  transform: rotate(180deg);
+.live-workspace .remote-file.is-symlink .ui-icon {
+  color: #9cb6f0;
 }
 .live-workspace .remote-path {
   font-size: 10px;
@@ -1460,7 +1522,7 @@ dialog h1 {
 .live-workspace .file-message {
   font-size: 10px;
   padding: 6px 12px;
-  color: #73767c;
+  color: var(--muted);
 }
 .live-workspace .editor-tabs {
   padding: 0 8px;
@@ -1551,7 +1613,7 @@ dialog h1 {
   margin-bottom: 20px;
 }
 .live-workspace .session-overview .eyebrow {
-  color: #73767e;
+  color: var(--muted);
   font-size: 10px;
   letter-spacing: 2px;
   margin-bottom: 10px;
@@ -1599,7 +1661,7 @@ dialog h1 {
 .live-workspace .server-badge {
   margin-left: 0;
   flex: 1;
-  color: #85878d;
+  color: var(--muted);
   font:
     11px "SF Pro Text",
     sans-serif;
@@ -1610,7 +1672,7 @@ dialog h1 {
   align-items: center;
   gap: 4px;
   font-size: 10px;
-  color: #85878d;
+  color: var(--muted);
 }
 .idle-setting .ui-icon {
   width: 13px;
@@ -1719,7 +1781,7 @@ dialog h1 {
   font-size: 12px;
 }
 .picker-heading {
-  color: #85878d;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 600;
   margin: 12px 10px 5px;
@@ -1734,6 +1796,9 @@ dialog h1 {
 }
 .picker-row button.selected {
   background: #303338;
+}
+.picker-row button.selected small {
+  color: #b0b4be;
 }
 .picker-row button > span:last-child {
   min-width: 0;
@@ -1750,7 +1815,7 @@ dialog h1 {
   font-weight: 500;
 }
 .picker-row small {
-  color: #8f9299;
+  color: var(--muted);
   font-size: 11px;
 }
 .picker-row .connection-badge {
@@ -1767,7 +1832,7 @@ dialog h1 {
 .picker-empty {
   font-size: 12px;
   margin: 10px;
-  color: #8f9299;
+  color: var(--muted);
 }
 .file-context-menu {
   width: 240px;
@@ -1814,41 +1879,42 @@ dialog h1 {
   border-bottom: 0;
 }
 
-/* Supplied brand artwork is framed to remove only its transparent canvas margins. */
+/* Vector brand artwork from unny-ssh visual kit. */
 .brand {
   display: block;
   flex-shrink: 0;
-  overflow: hidden;
+  user-select: none;
 }
 .brand-full {
-  width: 220px;
+  width: 212px;
   max-width: 100%;
   height: auto;
-  aspect-ratio: 1000 / 235;
+  aspect-ratio: 408 / 96;
 }
 .brand-compact {
-  width: 160px;
+  width: 80px;
   height: auto;
-  aspect-ratio: 550 / 370;
+  aspect-ratio: 112 / 96;
 }
 .brand-mark {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
+  aspect-ratio: 1 / 1;
 }
 .vault-mark {
-  margin-bottom: 28px;
+  margin-bottom: 24px;
   letter-spacing: normal;
   line-height: 1;
 }
 .vault-mark .brand-full {
-  width: 240px;
+  width: 212px;
 }
 .dialog-content .vault-mark .brand-full {
-  width: 185px;
+  width: 176px;
 }
 .wordmark .brand-full {
-  width: 140px;
+  width: 132px;
 }
 .welcome-brand {
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }

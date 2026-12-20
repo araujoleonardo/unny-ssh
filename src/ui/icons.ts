@@ -1,12 +1,21 @@
 import {
+  AlertCircle,
+  ArrowUp,
+  CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Container,
   Copy,
   Download,
   Ellipsis,
+  Eye,
+  EyeOff,
   File,
   Folder,
+  FolderPlus,
   House,
+  Info,
+  Link2,
   Lock,
   Pencil,
   Plus,
@@ -26,8 +35,12 @@ import {
 // Named imports keep the bundle limited to the icons used by the workspace.
 const icons: Record<string, IconNode> = {
   folder: Folder,
+  folderPlus: FolderPlus,
   file: File,
+  link: Link2,
+  arrowUp: ArrowUp,
   chevron: ChevronRight,
+  chevronDown: ChevronDown,
   terminal: Terminal,
   plus: Plus,
   search: Search,
@@ -45,6 +58,11 @@ const icons: Record<string, IconNode> = {
   connection: Server,
   lock: Lock,
   settings: Settings,
+  eye: Eye,
+  eyeOff: EyeOff,
+  alert: AlertCircle,
+  check: CheckCircle2,
+  info: Info,
 };
 
 const markup = new Map<string, string>();

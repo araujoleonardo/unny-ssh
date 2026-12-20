@@ -3,7 +3,10 @@ import { expect, test, vi } from "vitest";
 const fixture = vi.hoisted(() => ({
   hooks: new Map<number, () => boolean>(),
   keyHandler: undefined as undefined | ((event: KeyboardEvent) => boolean),
+  selectionChanged: undefined as undefined | (() => void),
+  hasSelection: true,
   paste: vi.fn(),
+  channels: [] as { onmessage?: (event: unknown) => void }[],
 }));
 vi.mock("@xterm/xterm", () => ({
   Terminal: class {
@@ -20,7 +23,7 @@ vi.mock("@xterm/xterm", () => ({
     dispose() {}
     writeln() {}
     hasSelection() {
-      return true;
+      return fixture.hasSelection;
     }
     getSelection() {
       return "synthetic selection";
@@ -30,6 +33,10 @@ vi.mock("@xterm/xterm", () => ({
       return { dispose() {} };
     }
     onBinary() {
+      return { dispose() {} };
+    }
+    onSelectionChange(handler: () => void) {
+      fixture.selectionChanged = handler;
       return { dispose() {} };
     }
     onResize() {
@@ -48,6 +55,9 @@ vi.mock("@xterm/addon-fit", () => ({
 vi.mock("@tauri-apps/api/core", () => ({
   Channel: class {
     onmessage: unknown;
+    constructor() {
+      fixture.channels.push(this as { onmessage?: (event: unknown) => void });
+    }
   },
 }));
 vi.mock("../../ipc/connections", () => ({
@@ -89,6 +99,62 @@ test("clipboard actions use native IPC explicitly while remote OSC is ignored", 
   await pool.paste();
   expect(api.clipboardRead).toHaveBeenCalledWith(7);
   expect(fixture.paste).toHaveBeenCalledWith("synthetic paste");
+  pool.dispose();
+  vi.unstubAllGlobals();
+});
+
+test("terminal toolbar state tracks active session/selection and closed tabs can reopen", async () => {
+  fixture.channels = [];
+  fixture.hasSelection = false;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  document.body.innerHTML = '<div id="tabs"></div><div id="surface"></div>';
+  const onStateChange = vi.fn();
+  const pool = new TerminalPool(
+    7,
+    document.querySelector("#tabs")!,
+    document.querySelector("#surface")!,
+    vi.fn(),
+    onStateChange,
+  );
+  pool.show("session");
+  expect(onStateChange).toHaveBeenLastCalledWith({
+    hasActive: false,
+    hasSelection: false,
+  });
+  await pool.open("session");
+  expect(onStateChange).toHaveBeenLastCalledWith({
+    hasActive: true,
+    hasSelection: false,
+  });
+  fixture.hasSelection = true;
+  fixture.selectionChanged?.();
+  expect(onStateChange).toHaveBeenLastCalledWith({
+    hasActive: true,
+    hasSelection: true,
+  });
+
+  fixture.channels[0].onmessage?.({
+    terminalId: "terminal",
+    sessionId: "session",
+    generation: 7,
+    sequence: 1,
+    kind: "closed",
+    bytes: [],
+    exitStatus: 0,
+  });
+  const reopen = document.querySelector<HTMLButtonElement>(".terminal-reopen")!;
+  expect(reopen).not.toBeNull();
+  const callsBefore = vi.mocked(api.terminalOpen).mock.calls.length;
+  reopen.click();
+  await vi.waitFor(() =>
+    expect(vi.mocked(api.terminalOpen).mock.calls.length).toBe(callsBefore + 1),
+  );
   pool.dispose();
   vi.unstubAllGlobals();
 });
