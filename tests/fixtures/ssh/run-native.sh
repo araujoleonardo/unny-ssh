@@ -98,7 +98,7 @@ export UNNY_TEST_SSH_PORT="$fixture_port" UNNY_TEST_SSH_USER="$fixture_user" UNN
 if [ "${1:-}" = '--desktop' ]; then
   export UNNY_SMOKE_DATA_DIR="$fixture_dir/vault"
   cargo test --manifest-path src-tauri/Cargo.toml services::sessions::tests::native_seed -- --ignored --exact
-  src-tauri/target/debug/bundle/macos/unny-ssh.app/Contents/MacOS/unny-ssh
+  src-tauri/target/debug/bundle/macos/UnnySSH.app/Contents/MacOS/unny-ssh
 elif [ "${1:-}" = '--files' ]; then
   cargo test --manifest-path src-tauri/Cargo.toml services::sessions::tests::native_files -- --ignored --exact --nocapture
 else

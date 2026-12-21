@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "unny-ssh",
+  "productName": "UnnySSH",
   "version": "0.1.0",
   "identifier": "com.unny.ssh",
   "build": {
@@ -13,7 +13,7 @@
     "withGlobalTauri": false,
     "windows": [
       {
-        "title": "unny-ssh",
+        "title": "UnnySSH",
         "width": 1280,
         "height": 820,
         "minWidth": 800,

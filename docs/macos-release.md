@@ -30,7 +30,7 @@ Esse comando gera um `.app` otimizado de produção, sem `--debug`, com assinatu
 ad hoc completa. O caminho padrão nesta máquina é:
 
 ```text
-src-tauri/target/release/bundle/macos/unny-ssh.app
+src-tauri/target/release/bundle/macos/UnnySSH.app
 ```
 
 Para gerar o DMG local posteriormente:
@@ -38,6 +38,9 @@ Para gerar o DMG local posteriormente:
 ```sh
 npm run package:macos:local
 ```
+
+Para a versão 0.1.0 no Apple Silicon, o instalador é gerado em
+`src-tauri/target/release/bundle/dmg/UnnySSH_0.1.0_aarch64.dmg`.
 
 Se o executável release já estiver compilado, gere somente o instalador:
 
@@ -86,9 +89,9 @@ A [documentação Apple](https://developer.apple.com/documentation/security/nota
 descreve os requisitos de notarização. Depois de assinar/notarizar, confira:
 
 ```sh
-codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/unny-ssh.app
-spctl --assess --type execute --verbose=2 src-tauri/target/release/bundle/macos/unny-ssh.app
-xcrun stapler validate src-tauri/target/release/bundle/macos/unny-ssh.app
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/UnnySSH.app
+spctl --assess --type execute --verbose=2 src-tauri/target/release/bundle/macos/UnnySSH.app
+xcrun stapler validate src-tauri/target/release/bundle/macos/UnnySSH.app
 ```
 
 Monte o DMG final, copie o app para Applications em uma máquina de teste e valide

@@ -2,6 +2,7 @@
 
 Aplicativo desktop com Tauri 2, Rust e TypeScript/Vite para reunir conexões SSH,
 arquivos, terminal e Docker em um ambiente de trabalho.
+O aplicativo instalado aparece nos menus do sistema como **UnnySSH**.
 
 A entrega atual inclui cofre criptografado, cadastro de conexões, sessões SSH reais
 por senha/chave/Agent, terminais PTY com abas, explorador SFTP, editor remoto e

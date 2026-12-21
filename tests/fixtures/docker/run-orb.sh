@@ -30,7 +30,7 @@ UNNY_DOCKER_FIXTURE_PORT=$(cat "$fixture_dir/port")
 if [ "${1:-}" = '--desktop' ]; then
   export UNNY_SMOKE_DATA_DIR="$fixture_dir/ui-vault"
   cargo test --manifest-path src-tauri/Cargo.toml services::sessions::docker_tests::native_docker_seed -- --ignored --exact
-  src-tauri/target/debug/bundle/macos/unny-ssh.app/Contents/MacOS/unny-ssh
+  src-tauri/target/debug/bundle/macos/UnnySSH.app/Contents/MacOS/unny-ssh
 else
   cargo test --manifest-path src-tauri/Cargo.toml services::sessions::docker_tests::native_docker_compose_lifecycle -- --ignored --exact
   orb -m "$fixture_machine" -u root docker run -d --name unny-container-test --mount type=volume,source=unny-in-use,target=/data busybox:1.37.0 sh -c 'echo container-ready; while :; do sleep 2; done'

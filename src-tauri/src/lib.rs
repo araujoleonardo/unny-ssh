@@ -18,18 +18,19 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             {
                 use tauri::menu::{MenuItem, PredefinedMenuItem, Submenu};
+                let app_name = &app.package_info().name;
                 // Cocoa's predefined Quit sends terminate: directly and bypasses
                 // the runtime's ExitRequested guard. Route Cmd+Q through the UI.
                 let quit = MenuItem::with_id(
                     app,
                     "quit-reviewed",
-                    "Sair do unny-ssh",
+                    format!("Sair do {app_name}"),
                     true,
                     Some("CmdOrCtrl+Q"),
                 )?;
                 let application = Submenu::with_items(
                     app,
-                    "unny-ssh",
+                    app_name,
                     true,
                     &[
                         &PredefinedMenuItem::about(app, None, None)?,
