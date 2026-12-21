@@ -1,0 +1,39 @@
+name: Versionamento
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: versioning-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+      release_id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        id: release
+
+  windows:
+    needs: version
+    if: needs.version.outputs.created == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-windows.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+      release_id: ${{ needs.version.outputs.release_id }}

@@ -129,8 +129,8 @@ cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 npm run tauri build
 ```
 
-A CI em `.github/workflows/native.yml` prepara builds e testes para macOS,
-Windows e Ubuntu. Isso não substitui o smoke da WebView de cada plataforma.
+A CI em `.github/workflows/native.yml` prepara builds e testes para macOS e
+Windows. O smoke da WebView de cada plataforma é feito à parte.
 Consulte [as evidências e limitações](docs/20261113233733-prd-unny-ssh/validation-1-3.md)
 das tasks 1–3, [as evidências das tasks 4–6](docs/20261113233733-prd-unny-ssh/validation-4-6.md)
 e [o estado das tasks](docs/20261113233733-prd-unny-ssh/state.md).
@@ -230,9 +230,9 @@ com assinatura ad hoc: `npm run build:macos:app:local`. Para gerar o DMG local:
 
 ## Instalador Windows
 
-O workflow [Windows release](.github/workflows/release-windows.yml) gera um
-instalador Windows x64 e publica na release ao enviar uma tag como `v0.1.0`.
-Consulte [os passos e requisitos de versão](docs/windows-release.md).
+O GitHub Actions calcula a próxima versão pelos commits em `master`. Ao mesclar
+o PR de versionamento, o instalador Windows x64 é gerado e publicado na release.
+Consulte [as regras de versão e publicação](docs/windows-release.md).
 
 ## Importação e exportação de conexões
 

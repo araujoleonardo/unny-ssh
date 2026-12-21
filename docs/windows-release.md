@@ -1,7 +1,8 @@
-# Release Windows pelo GitHub Actions
+# Versionamento e release Windows pelo GitHub Actions
 
-O workflow [Windows release](../.github/workflows/release-windows.yml) executa
-ao enviar uma tag como `v0.1.0`. Ele valida a versão, executa os testes frontend e
+O workflow [Windows release](../.github/workflows/release-windows.yml) roda
+quando o versionamento cria uma release ou quando alguém envia uma tag como
+`v0.1.0`. Ele valida a versão, executa os testes frontend e
 Rust, verifica a formatação e compila um instalador NSIS `*-setup.exe` de produção
 para Windows x64 em `windows-latest`. O build do Tauri também compila o frontend.
 
@@ -12,7 +13,33 @@ texto e outros anexos (por exemplo, o DMG) são preservados. Uma release existen
 em rascunho também será publicada. Reexecutar o workflow substitui somente o
 anexo com o mesmo nome. Tags como `v0.2.0-beta.1` criam uma pré-release.
 
-## Publicar
+## Versionamento automático
+
+O workflow [Versionamento](../.github/workflows/versioning.yml) usa Release Please
+para ler os commits que entraram em `master` desde a última release.
+
+| Commit | Aumento | Exemplo a partir de 0.1.0 |
+| --- | --- | --- |
+| `fix: corrigir abertura` | Patch | 0.1.1 |
+| `feat: adicionar recurso` | Minor | 0.2.0 |
+| `feat!: alterar contrato` | Major | 1.0.0 |
+
+O maior aumento prevalece quando há vários commits. Um rodapé
+`BREAKING CHANGE:` também indica aumento major. Ao usar squash merge, preserve o
+prefixo no título do commit resultante.
+
+O Release Please abre ou atualiza um PR com o changelog e as versões sincronizadas
+do npm, Tauri, Cargo e seus lockfiles. Ao mesclar esse PR, o workflow cria a tag e
+a release em rascunho e chama o build Windows. A release fica pública depois que
+o instalador é anexado. Se o build falhar, use **Re-run failed jobs** na execução
+de **Versionamento**.
+
+O fluxo usa o `GITHUB_TOKEN` do repositório. Habilite **Allow GitHub Actions to
+create and approve pull requests** em **Settings → Actions → General** para que
+o Release Please possa criar o PR. Se o GitHub pedir aprovação para executar os
+checks no PR automatizado, autorize a execução pela página do PR.
+
+## Publicar por tag manualmente
 
 Antes de criar a tag, confirme que o commit inclui o workflow e todos os ajustes
 que deverão entrar no instalador. As versões de `package.json`, `package-lock.json`
@@ -39,7 +66,7 @@ artifact `windows-x64-installer` da execução por 14 dias, para diagnóstico.
 Não é necessário criar um token pessoal: a publicação usa o `GITHUB_TOKEN`
 automático, com `contents: write` somente no job de publicação. O repositório deve
 permitir GitHub Actions e essa permissão; políticas da organização podem limitá-la.
-O workflow não envia commits, não cria tags e não publica apenas ao enviar a branch.
+O workflow **Windows release** valida e empacota o commit da tag indicada.
 
 ## Limitações
 

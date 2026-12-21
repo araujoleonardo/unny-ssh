@@ -1142,25 +1142,26 @@ async fn native_files() {
         b"upload body"
     );
     // Hold both session permits through two collision decisions; a third stays queued.
-    let mut jobs = Vec::new();
-    for _ in 0..3 {
+    let start_colliding_upload = || {
         let source = transfers::Transfers::open_sources(vec![temp.path().join("hello.txt")])
             .unwrap()
             .pop()
             .unwrap();
-        jobs.push(
-            transfers::start_upload(
-                state.clone(),
-                ctx.clone(),
-                source,
-                directory,
-                tauri::ipc::Channel::new(|_| Ok(())),
-            )
-            .unwrap(),
-        );
-    }
-    let first = wait_collision(&state, session.id, jobs[0].id).await;
-    let second = wait_collision(&state, session.id, jobs[1].id).await;
+        transfers::start_upload(
+            state.clone(),
+            ctx.clone(),
+            source,
+            directory,
+            tauri::ipc::Channel::new(|_| Ok(())),
+        )
+        .unwrap()
+        .id
+    };
+    // Spawn order doesn't determine which task obtains a permit first.
+    let first = wait_collision(&state, session.id, start_colliding_upload()).await;
+    let second = wait_collision(&state, session.id, start_colliding_upload()).await;
+    assert_eq!(ctx.transfer_slots.available_permits(), 0);
+    let queued = start_colliding_upload();
     assert_eq!(
         state
             .transfers
@@ -1168,7 +1169,7 @@ async fn native_files() {
             .unwrap()
             .list(session.id, 1)
             .into_iter()
-            .find(|s| s.id == jobs[2].id)
+            .find(|s| s.id == queued)
             .unwrap()
             .state,
         "queued"
@@ -1178,7 +1179,7 @@ async fn native_files() {
         .lock()
         .unwrap()
         .resolve(
-            jobs[0].id,
+            first.id,
             session.id,
             1,
             first.collision.unwrap().token,
@@ -1186,18 +1187,18 @@ async fn native_files() {
         )
         .unwrap();
     assert_eq!(
-        wait_transfer(&state, session.id, jobs[0].id).await.state,
+        wait_transfer(&state, session.id, first.id).await.state,
         "skipped"
     );
-    wait_collision(&state, session.id, jobs[2].id).await;
+    wait_collision(&state, session.id, queued).await;
     state
         .transfers
         .lock()
         .unwrap()
-        .cancel(jobs[2].id, session.id, 1)
+        .cancel(queued, session.id, 1)
         .unwrap();
     assert_eq!(
-        wait_transfer(&state, session.id, jobs[2].id).await.state,
+        wait_transfer(&state, session.id, queued).await.state,
         "cancelled"
     );
     state
@@ -1205,7 +1206,7 @@ async fn native_files() {
         .lock()
         .unwrap()
         .resolve(
-            jobs[1].id,
+            second.id,
             session.id,
             1,
             second.collision.unwrap().token,
@@ -1215,7 +1216,7 @@ async fn native_files() {
         )
         .unwrap();
     assert_eq!(
-        wait_transfer(&state, session.id, jobs[1].id).await.state,
+        wait_transfer(&state, session.id, second.id).await.state,
         "completed"
     );
     assert_eq!(
@@ -1271,5 +1272,8 @@ async fn wait_collision(
         }
     })
     .await
-    .unwrap()
+    .unwrap_or_else(|_| {
+        let transfers = state.transfers.lock().unwrap().list(session, 1);
+        panic!("Transfer {id} did not reach collision review: {transfers:?}")
+    })
 }
