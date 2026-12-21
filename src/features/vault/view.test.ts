@@ -5,7 +5,7 @@ vi.mock("../../ipc/client", () => ({
   safeError: () => "Falha",
 }));
 import { vaultAction } from "../../ipc/client";
-import { vaultForm } from "./view";
+import { systemVaultForm, vaultForm } from "./view";
 test("validates confirmation then clears password fields before IPC", async () => {
   const container = document.createElement("div");
   const done = vi.fn();
@@ -40,4 +40,19 @@ test("password toggle reveals and hides password input and resets before submiss
     .dispatchEvent(new Event("submit", { cancelable: true }));
   expect(input.type).toBe("password");
   expect(toggle.getAttribute("aria-pressed")).toBe("false");
+});
+
+test("system protection sends no password and keeps the password option after an error", async () => {
+  const action = vi.mocked(vaultAction);
+  action.mockRejectedValueOnce(new Error("system credential store unavailable"));
+  const container = document.createElement("div");
+  const done = vi.fn();
+  systemVaultForm(container, "create_system", done);
+  expect(container.querySelector("input")).toBeNull();
+  container.querySelector("form")!.dispatchEvent(new Event("submit"));
+  expect(action).toHaveBeenLastCalledWith({ action: "create_system" });
+  await vi.waitFor(() => expect(container.textContent).toContain("Falha"));
+  expect(done).not.toHaveBeenCalled();
+  container.querySelector<HTMLButtonElement>('button[type="button"]')!.click();
+  expect(container.querySelector('input[name="password"]')).not.toBeNull();
 });

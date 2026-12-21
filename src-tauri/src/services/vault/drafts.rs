@@ -169,14 +169,17 @@ impl Vault {
         }
         Ok(())
     }
-    pub fn recover_lock(&mut self, password: &str, discard: bool) -> Result<VaultStatus> {
+    pub fn recover_lock(&mut self, password: Option<&str>, discard: bool) -> Result<VaultStatus> {
         if self.pending.is_none() {
             return Err(AppError::invalid());
         }
         let current = self.open.as_ref().ok_or_else(invalid)?;
         // Verify authentication by decrypting an authenticated envelope; no password is retained.
         let bytes = encode(current)?;
-        let _ = decode(&bytes, password)?;
+        match password {
+            Some(password) => decode(&bytes, password)?,
+            None => self.decode_system(&bytes)?,
+        };
         if discard {
             self.pending = None;
             self.open = None;
@@ -239,6 +242,44 @@ impl Vault {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::adapters::key_store::unavailable;
+    use std::{
+        collections::HashMap,
+        sync::{
+            Arc, Mutex,
+            atomic::{AtomicBool, Ordering},
+        },
+    };
+
+    #[derive(Clone, Default)]
+    struct TestKeys {
+        entries: Arc<Mutex<HashMap<Uuid, Zeroizing<[u8; 32]>>>>,
+        deny_read: Arc<AtomicBool>,
+    }
+
+    impl KeyStore for TestKeys {
+        fn load(&self, id: Uuid) -> Result<Zeroizing<[u8; 32]>> {
+            if self.deny_read.load(Ordering::SeqCst) {
+                return Err(unavailable());
+            }
+            self.entries
+                .lock()
+                .unwrap()
+                .get(&id)
+                .cloned()
+                .ok_or_else(unavailable)
+        }
+        fn store(&self, id: Uuid, key: &[u8; 32]) -> Result<()> {
+            self.entries
+                .lock()
+                .unwrap()
+                .insert(id, Zeroizing::new(*key));
+            Ok(())
+        }
+        fn remove(&self, id: Uuid) {
+            self.entries.lock().unwrap().remove(&id);
+        }
+    }
     fn setup() -> (tempfile::TempDir, Vault) {
         let d = tempfile::tempdir().unwrap();
         let mut v = Vault::new(Storage::open(d.path().join("vault")).unwrap());
@@ -268,6 +309,70 @@ mod tests {
             permissions: Some(0o640),
         }
     }
+    #[test]
+    fn protection_switch_preserves_data_and_drafts_across_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("vault");
+        let keys = TestKeys::default();
+        let mut v =
+            Vault::with_key_store(Storage::open(path.clone()).unwrap(), Box::new(keys.clone()));
+        let password = "disposable master fixture";
+        v.create(password).unwrap();
+        v.transaction(1, |payload| {
+            payload
+                .secrets
+                .push(serde_json::json!({"value": "fixture secret"}));
+            Ok(())
+        })
+        .unwrap();
+        let draft = draft();
+        let id = draft.id;
+        v.lock_drafts(1, vec![draft]).unwrap();
+        v.unlock(password).unwrap();
+        let before = v.storage.read().unwrap();
+        keys.deny_read.store(true, Ordering::SeqCst);
+        assert!(v.migrate_system(2, password).is_err());
+        assert_eq!(v.storage.read().unwrap(), before);
+        assert!(keys.entries.lock().unwrap().is_empty());
+
+        keys.deny_read.store(false, Ordering::SeqCst);
+        assert!(v.migrate_system(2, password).unwrap().system_protected);
+        drop(v);
+        let mut v = Vault::with_key_store(Storage::open(path).unwrap(), Box::new(keys.clone()));
+        assert!(v.status().system_protected);
+        assert!(v.unlock(password).is_err());
+        v.unlock_system().unwrap();
+        assert_eq!(v.payload().unwrap().secrets[0]["value"], "fixture secret");
+        assert_eq!(v.draft(1, id).unwrap().text, "unsaved fixture text\n");
+        assert!(!v.use_password(1, password).unwrap().system_protected);
+        assert!(keys.entries.lock().unwrap().is_empty());
+        v.lock();
+        v.unlock(password).unwrap();
+        assert_eq!(v.draft(3, id).unwrap().text, "unsaved fixture text\n");
+    }
+
+    #[test]
+    fn system_protection_recovers_failed_lock_via_key_store() {
+        let dir = tempfile::tempdir().unwrap();
+        let keys = TestKeys::default();
+        let mut v = Vault::with_key_store(
+            Storage::open(dir.path().join("vault")).unwrap(),
+            Box::new(keys.clone()),
+        );
+        assert!(v.create_system().unwrap().system_protected);
+        v.storage.fail_writes.store(true, Ordering::SeqCst);
+        let draft = draft();
+        let id = draft.id;
+        assert_eq!(v.lock_drafts(1, vec![draft]).unwrap().state, "lock_failed");
+        keys.deny_read.store(true, Ordering::SeqCst);
+        assert!(v.recover_lock(None, false).is_err());
+        assert_eq!(v.status().state, "lock_failed");
+        keys.deny_read.store(false, Ordering::SeqCst);
+        v.storage.fail_writes.store(false, Ordering::SeqCst);
+        assert_eq!(v.recover_lock(None, false).unwrap().state, "unlocked");
+        assert_eq!(v.draft(2, id).unwrap().text, "unsaved fixture text\n");
+    }
+
     #[test]
     fn blobs_survive_restart_and_password_rotation() {
         let (dir, mut v) = setup();
@@ -305,7 +410,7 @@ mod tests {
         assert_eq!(v.lock_drafts(1, vec![d]).unwrap().state, "lock_failed");
         assert!(v.authorize(2).is_err());
         assert!(v.unlock("disposable master fixture").is_err());
-        assert!(v.recover_lock("wrong", true).is_err());
+        assert!(v.recover_lock(Some("wrong"), true).is_err());
         assert_eq!(v.status().state, "lock_failed");
         assert_eq!(
             v.pending.as_ref().unwrap()[0].text,
@@ -315,7 +420,7 @@ mod tests {
             .fail_writes
             .store(false, std::sync::atomic::Ordering::SeqCst);
         assert_eq!(
-            v.recover_lock("disposable master fixture", false)
+            v.recover_lock(Some("disposable master fixture"), false)
                 .unwrap()
                 .state,
             "unlocked"
@@ -326,7 +431,7 @@ mod tests {
             .store(true, std::sync::atomic::Ordering::SeqCst);
         v.lock_drafts(2, vec![draft()]).unwrap();
         assert_eq!(
-            v.recover_lock("disposable master fixture", true)
+            v.recover_lock(Some("disposable master fixture"), true)
                 .unwrap()
                 .state,
             "locked"

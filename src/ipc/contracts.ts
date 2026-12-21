@@ -7,9 +7,12 @@ export interface AppError {
 export interface VaultStatus {
   state: "missing" | "locked" | "unlocked" | "lock_failed";
   generation: number;
+  systemProtected?: boolean;
 }
 export type VaultRequest =
   | { action: "create" | "unlock"; password: string }
+  | { action: "create_system" | "unlock_system" }
+  | { action: "migrate_system" | "use_password"; generation: number; password: string }
   | { action: "lock" }
   | { action: "change_password"; old_password: string; new_password: string }
   | {

@@ -15,7 +15,7 @@ export interface DraftInfo {
 }
 export const workspaceLock = (generation: number, documents: DirtyBuffer[]) =>
   invoke<VaultStatus>("workspace_lock", { request: { generation, documents } });
-export const recoverLock = (password: string, discard = false) =>
+export const recoverLock = (password: string | undefined, discard = false) =>
   invoke<VaultStatus>("workspace_recover", { request: { password, discard } });
 export const draftsList = (generation: number) =>
   invoke<DraftInfo[]>("drafts_list", { request: { generation } });

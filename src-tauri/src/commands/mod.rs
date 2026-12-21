@@ -53,6 +53,16 @@ pub enum VaultRequest {
     Unlock {
         password: String,
     },
+    CreateSystem,
+    UnlockSystem,
+    MigrateSystem {
+        generation: u64,
+        password: String,
+    },
+    UsePassword {
+        generation: u64,
+        password: String,
+    },
     Lock,
     ChangePassword {
         old_password: String,
@@ -79,16 +89,29 @@ pub async fn vault_action(
     tauri::async_runtime::spawn_blocking(move || {
         let mut vault = state.vault.lock().map_err(|_| AppError::io())?;
         let operation = match &request {
-            VaultRequest::Create { .. } => "VAULT_CREATE",
-            VaultRequest::Unlock { .. } => "VAULT_UNLOCK",
+            VaultRequest::Create { .. } | VaultRequest::CreateSystem => "VAULT_CREATE",
+            VaultRequest::Unlock { .. } | VaultRequest::UnlockSystem => "VAULT_UNLOCK",
             VaultRequest::Lock => "VAULT_LOCK",
             VaultRequest::ChangePassword { .. } => "VAULT_ROTATE",
+            VaultRequest::MigrateSystem { .. } | VaultRequest::UsePassword { .. } => {
+                "VAULT_CHANGE_PROTECTION"
+            }
             VaultRequest::Reset { .. } => "VAULT_RESET",
         };
         let started = std::time::Instant::now();
         let result = match request {
             VaultRequest::Create { password } => vault.create(&Zeroizing::new(password)),
             VaultRequest::Unlock { password } => vault.unlock(&Zeroizing::new(password)),
+            VaultRequest::CreateSystem => vault.create_system(),
+            VaultRequest::UnlockSystem => vault.unlock_system(),
+            VaultRequest::MigrateSystem {
+                generation,
+                password,
+            } => vault.migrate_system(generation, &Zeroizing::new(password)),
+            VaultRequest::UsePassword {
+                generation,
+                password,
+            } => vault.use_password(generation, &Zeroizing::new(password)),
             VaultRequest::Lock => {
                 if state
                     .files

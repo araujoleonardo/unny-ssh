@@ -1,5 +1,8 @@
 use crate::{
-    adapters::storage::Storage,
+    adapters::{
+        key_store::{KeyStore, SystemKeyStore},
+        storage::Storage,
+    },
     ipc::{AppError, Result},
 };
 use argon2::{Algorithm, Argon2, Params, Version};
@@ -21,6 +24,8 @@ struct Header {
     parallelism: u32,
     salt: [u8; 16],
     nonce: [u8; 24],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    system_key: Option<uuid::Uuid>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -76,6 +81,7 @@ pub(super) struct DraftRef {
 pub struct VaultStatus {
     pub state: &'static str,
     pub generation: u64,
+    pub system_protected: bool,
 }
 struct OpenVault {
     key: Zeroizing<[u8; 32]>,
@@ -84,6 +90,8 @@ struct OpenVault {
 }
 pub struct Vault {
     storage: Storage,
+    key_store: Box<dyn KeyStore>,
+    system_key: Option<uuid::Uuid>,
     open: Option<OpenVault>,
     generation: u64,
     pending: Option<Vec<drafts::Draft>>,
@@ -101,18 +109,22 @@ fn auth() -> AppError {
     )
 }
 fn validate(h: &Header) -> Result<()> {
-    if h.version != 1
-        || h.memory_kib != 65536
-        || h.iterations != 3
-        || h.parallelism != 1
-        || h.generation == 0
-    {
+    let parameters = (
+        h.version,
+        h.system_key,
+        h.memory_kib,
+        h.iterations,
+        h.parallelism,
+    );
+    if h.generation == 0 || !matches!(parameters, (1, None, 65536, 3, 1) | (2, Some(_), 0, 0, 0)) {
         return Err(invalid());
     }
     Ok(())
 }
 fn derive(password: &str, header: &Header) -> Result<Zeroizing<[u8; 32]>> {
-    validate(header)?;
+    if header.system_key.is_some() {
+        return Err(auth());
+    }
     if password.is_empty() || password.len() > 1024 {
         return Err(AppError::invalid());
     }
@@ -148,8 +160,15 @@ fn encode(open: &OpenVault) -> Result<Vec<u8>> {
     .map_err(|_| invalid())
 }
 fn decode(bytes: &[u8], password: &str) -> Result<OpenVault> {
+    decode_with(bytes, |header| derive(password, header))
+}
+fn decode_with(
+    bytes: &[u8],
+    get_key: impl FnOnce(&Header) -> Result<Zeroizing<[u8; 32]>>,
+) -> Result<OpenVault> {
     let envelope: Envelope = serde_json::from_slice(bytes).map_err(|_| invalid())?;
-    let key = derive(password, &envelope.header)?;
+    validate(&envelope.header)?;
+    let key = get_key(&envelope.header)?;
     let aad = serde_json::to_vec(&envelope.header).map_err(|_| invalid())?;
     let plaintext = Zeroizing::new(
         XChaCha20Poly1305::new_from_slice(key.as_ref())
@@ -161,7 +180,13 @@ fn decode(bytes: &[u8], password: &str) -> Result<OpenVault> {
                     aad: &aad,
                 },
             )
-            .map_err(|_| auth())?,
+            .map_err(|_| {
+                if envelope.header.system_key.is_some() {
+                    AppError::new("AUTH_FAILED", "A chave do sistema não abriu este cofre.")
+                } else {
+                    auth()
+                }
+            })?,
     );
     let _: VaultPayload = serde_json::from_slice(&plaintext).map_err(|_| invalid())?;
     Ok(OpenVault {
@@ -179,15 +204,37 @@ fn header(generation: u64) -> Header {
         parallelism: 1,
         salt: [0; 16],
         nonce: [0; 24],
+        system_key: None,
     };
     OsRng.fill_bytes(&mut h.salt);
     OsRng.fill_bytes(&mut h.nonce);
     h
 }
+fn system_credentials(generation: u64) -> (Header, Zeroizing<[u8; 32]>) {
+    let mut header = header(generation);
+    header.version = 2;
+    header.system_key = Some(uuid::Uuid::new_v4());
+    header.memory_kib = 0;
+    header.iterations = 0;
+    header.parallelism = 0;
+    let mut key = Zeroizing::new([0; 32]);
+    OsRng.fill_bytes(key.as_mut());
+    (header, key)
+}
 impl Vault {
     pub fn new(storage: Storage) -> Self {
+        Self::with_key_store(storage, Box::new(SystemKeyStore))
+    }
+    fn with_key_store(storage: Storage, key_store: Box<dyn KeyStore>) -> Self {
+        let system_key = storage
+            .read()
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Envelope>(&bytes).ok())
+            .and_then(|envelope| envelope.header.system_key);
         Self {
             storage,
+            key_store,
+            system_key,
             open: None,
             generation: 1,
             pending: None,
@@ -208,6 +255,7 @@ impl Vault {
                 "missing"
             },
             generation: self.generation,
+            system_protected: self.system_key.is_some(),
         }
     }
     pub fn authorize(&self, generation: u64) -> Result<()> {
@@ -269,20 +317,41 @@ impl Vault {
         Ok(())
     }
     pub fn create(&mut self, password: &str) -> Result<VaultStatus> {
+        self.require_missing()?;
+        Self::validate_new_password(password)?;
+        let header = header(1);
+        let key = derive(password, &header)?;
+        self.publish_empty(header, key, Some(password))
+    }
+    pub fn create_system(&mut self) -> Result<VaultStatus> {
+        self.require_missing()?;
+        let (header, key) = system_credentials(1);
+        self.publish_empty(header, key, None)
+    }
+    fn require_missing(&self) -> Result<()> {
         if self.storage.exists() {
             return Err(AppError::new(
                 "ALREADY_EXISTS",
                 "O cofre existente deve ser desbloqueado ou redefinido explicitamente.",
             ));
         }
+        Ok(())
+    }
+    fn validate_new_password(password: &str) -> Result<()> {
         if password.chars().count() < 12 {
             return Err(AppError::new(
                 "WEAK_PASSWORD",
                 "Use pelo menos 12 caracteres.",
             ));
         }
-        let header = header(1);
-        let key = derive(password, &header)?;
+        Ok(())
+    }
+    fn publish_empty(
+        &mut self,
+        header: Header,
+        key: Zeroizing<[u8; 32]>,
+        password: Option<&str>,
+    ) -> Result<VaultStatus> {
         let plaintext =
             Zeroizing::new(serde_json::to_vec(&VaultPayload::default()).map_err(|_| invalid())?);
         let open = OpenVault {
@@ -290,20 +359,62 @@ impl Vault {
             plaintext,
             header,
         };
-        let bytes = encode(&open)?;
-        decode(&bytes, password)?;
-        self.storage.publish(&bytes)?;
-        self.open = Some(open);
+        self.publish_verified(open, password)?;
         Ok(self.status())
     }
+    fn decode_system(&self, bytes: &[u8]) -> Result<OpenVault> {
+        decode_with(bytes, |header| {
+            self.key_store
+                .load(header.system_key.ok_or_else(AppError::invalid)?)
+        })
+    }
+    fn publish_verified(&mut self, next: OpenVault, password: Option<&str>) -> Result<()> {
+        let bytes = encode(&next)?;
+        if bytes.len() > 16 * 1024 * 1024 {
+            return Err(AppError::new(
+                "LIMIT_REACHED",
+                "O cofre atingiu o limite de tamanho.",
+            ));
+        }
+        let system_key = next.header.system_key;
+        if let Some(id) = system_key {
+            self.key_store.store(id, &next.key)?;
+            if let Err(error) = self.decode_system(&bytes) {
+                self.key_store.remove(id);
+                return Err(error);
+            }
+        } else {
+            decode(&bytes, password.ok_or_else(AppError::invalid)?)?;
+        }
+        // A sync error can occur after the rename. Keep the new credential if
+        // publication fails because the envelope may already refer to it.
+        self.storage.publish(&bytes)?;
+        self.system_key = system_key;
+        self.open = Some(next);
+        Ok(())
+    }
     pub fn unlock(&mut self, password: &str) -> Result<VaultStatus> {
+        self.unlock_with(Some(password))
+    }
+    pub fn unlock_system(&mut self) -> Result<VaultStatus> {
+        if self.open.is_some() && self.pending.is_none() {
+            return Err(AppError::invalid());
+        }
+        self.unlock_with(None)
+    }
+    fn unlock_with(&mut self, password: Option<&str>) -> Result<VaultStatus> {
         if self.pending.is_some() {
             return Err(AppError::new(
                 "LOCK_FAILED",
                 "Autentique para recuperar o bloqueio incompleto.",
             ));
         }
-        let open = decode(&self.storage.read()?, password)?;
+        let bytes = self.storage.read()?;
+        let open = match password {
+            Some(password) => decode(&bytes, password)?,
+            None => self.decode_system(&bytes)?,
+        };
+        self.system_key = open.header.system_key;
         self.open = Some(open);
         Ok(self.status())
     }
@@ -317,12 +428,7 @@ impl Vault {
     }
     pub fn change_password(&mut self, old: &str, new: &str) -> Result<VaultStatus> {
         self.authorize(self.generation)?;
-        if new.chars().count() < 12 {
-            return Err(AppError::new(
-                "WEAK_PASSWORD",
-                "Use pelo menos 12 caracteres.",
-            ));
-        }
+        Self::validate_new_password(new)?;
         let current = decode(&self.storage.read()?, old)?;
         let header = header(
             current
@@ -332,6 +438,41 @@ impl Vault {
                 .ok_or_else(invalid)?,
         );
         let key = derive(new, &header)?;
+        self.rotate(current, header, key, Some(new))
+    }
+    pub fn migrate_system(&mut self, generation: u64, password: &str) -> Result<VaultStatus> {
+        self.authorize(generation)?;
+        let current = decode(&self.storage.read()?, password)?;
+        let (header, key) = system_credentials(
+            current
+                .header
+                .generation
+                .checked_add(1)
+                .ok_or_else(invalid)?,
+        );
+        self.rotate(current, header, key, None)
+    }
+    pub fn use_password(&mut self, generation: u64, password: &str) -> Result<VaultStatus> {
+        self.authorize(generation)?;
+        Self::validate_new_password(password)?;
+        let current = self.decode_system(&self.storage.read()?)?;
+        let header = header(
+            current
+                .header
+                .generation
+                .checked_add(1)
+                .ok_or_else(invalid)?,
+        );
+        let key = derive(password, &header)?;
+        self.rotate(current, header, key, Some(password))
+    }
+    fn rotate(
+        &mut self,
+        current: OpenVault,
+        header: Header,
+        key: Zeroizing<[u8; 32]>,
+        password: Option<&str>,
+    ) -> Result<VaultStatus> {
         let mut payload: VaultPayload =
             serde_json::from_slice(&current.plaintext).map_err(|_| invalid())?;
         let old_refs = payload
@@ -348,11 +489,11 @@ impl Vault {
             plaintext: Zeroizing::new(serde_json::to_vec(&payload).map_err(|_| invalid())?),
             header,
         };
-        let bytes = encode(&next)?;
-        decode(&bytes, new)?;
         // Old generation remains the published file until replacement succeeds.
-        self.storage.publish(&bytes)?;
-        self.open = Some(next);
+        self.publish_verified(next, password)?;
+        if let Some(id) = current.header.system_key {
+            self.key_store.remove(id);
+        }
         self.storage.cleanup_blobs(
             &payload
                 .draft_index
@@ -370,12 +511,12 @@ impl Vault {
         if confirmation != "APAGAR MEU COFRE" {
             return Err(AppError::invalid());
         }
-        if password.chars().count() < 12 {
-            return Err(AppError::new(
-                "WEAK_PASSWORD",
-                "Use pelo menos 12 caracteres.",
-            ));
-        }
+        Self::validate_new_password(password)?;
+        // Only delete an entry if the previous envelope authenticates against it.
+        let old_system_key = self.system_key.and_then(|_| {
+            let bytes = self.storage.read().ok()?;
+            self.decode_system(&bytes).ok()?.header.system_key
+        });
         let h = header(1);
         let next = OpenVault {
             key: derive(password, &h)?,
@@ -384,10 +525,10 @@ impl Vault {
             ),
             header: h,
         };
-        let bytes = encode(&next)?;
-        decode(&bytes, password)?;
-        self.storage.publish(&bytes)?;
-        self.open = Some(next);
+        self.publish_verified(next, Some(password))?;
+        if let Some(id) = old_system_key {
+            self.key_store.remove(id);
+        }
         self.pending = None;
         self.storage.cleanup_blobs(&[]);
         self.generation += 1;

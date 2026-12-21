@@ -138,7 +138,7 @@ pub async fn workspace_lock(
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Recovery {
-    password: String,
+    password: Option<String>,
     discard: bool,
 }
 #[tauri::command]
@@ -150,7 +150,8 @@ pub async fn workspace_recover(
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut vault = state.vault.lock().map_err(|_| AppError::io())?;
-        let status = vault.recover_lock(&zeroize::Zeroizing::new(r.password), r.discard)?;
+        let password = r.password.map(zeroize::Zeroizing::new);
+        let status = vault.recover_lock(password.as_ref().map(|p| p.as_str()), r.discard)?;
         state.access.store(
             if status.state == "unlocked" {
                 status.generation

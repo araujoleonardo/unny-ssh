@@ -13,6 +13,8 @@ simulados identificados; conexões reais funcionam no aplicativo desktop.
 
 Requisitos: Node.js 24, npm, Rust e as dependências de sistema do
 [Tauri](https://v2.tauri.app/start/prerequisites/).
+No Debian/Ubuntu, instale também `libdbus-1-dev` para compilar a integração com
+o cofre do sistema.
 
 ```sh
 npm install
@@ -30,9 +32,21 @@ desktop; a prévia não simula armazenamento de senhas.
 
 ## Cofre e layout
 
-No primeiro uso, crie e confirme uma senha mestra com pelo menos 12 caracteres.
-Não existe recuperação de senha. O botão **Cofre desbloqueado** permite trocar a
-senha; **Bloquear** protege rascunhos automaticamente e encerra sessões,
+No primeiro uso, selecione **Usar proteção do sistema** para abrir o cofre sem
+criar uma senha mestra. O UnnySSH guarda a chave aleatória do cofre nas Chaves do
+macOS, no Gerenciador de Credenciais do Windows ou no Secret Service do Linux.
+Em sessões Linux sem um serviço compatível, selecione **Usar senha mestra** e
+crie uma senha com pelo menos 12 caracteres. A senha mestra é opcional e não
+pode ser recuperada em caso de esquecimento.
+
+Em **Configurações do cofre**, você pode mudar de proteção. Cofres existentes
+exigem a senha atual para migrar para o sistema. No modo do sistema, o botão
+de desbloqueio usa a sessão do sistema e pode abrir o cofre sem pedir nova
+autenticação. Use senha mestra se quiser digitá-la a cada desbloqueio.
+Para levar os dados a outro ambiente, a cópia de `vault/` com proteção do
+sistema também precisa da credencial correspondente.
+
+**Bloquear** protege rascunhos automaticamente e encerra sessões,
 terminais, transferências e acompanhamentos Docker. O seletor **Bloquear após**
 configura a inatividade entre 1 e 240 minutos (padrão 15). Só interação local
 reinicia o relógio; saída remota não o mantém aberto. A política ao ocultar a
@@ -43,7 +57,7 @@ protegendo o contexto imediatamente.
 
 Documentos dirty são capturados em blobs individuais criptografados em
 `vault/drafts/`, com nomes opacos. O índice é publicado somente após os blobs.
-Trocar a senha recriptografa os blobs antes de publicar a nova geração.
+Trocar a senha ou o modo de proteção recriptografa os blobs antes de publicar a nova geração.
 Após desbloquear/reiniciar, **Rascunhos** permite visualizar o conteúdo e recuperar
 em uma sessão conectada ao perfil/endereço originais. Recuperar não salva no
 servidor; use Salvar explicitamente, com comparação da revisão original. O
@@ -61,8 +75,9 @@ A opção de redefinição na tela bloqueada exige digitar `APAGAR MEU COFRE` e 
 uma nova senha. Ela substitui os dados locais sem recuperação. Senha incorreta,
 formato inválido ou adulteração não recriam o arquivo automaticamente.
 
-O backend guarda o envelope em `appLocalDataDir/vault/vault.json`, com Argon2id
-(64 MiB, três iterações, paralelismo 1) e XChaCha20-Poly1305. Chaves ficam no backend; texto em edição também ocupa a memória da WebView. Unix usa diretório 0700 e arquivos 0600; Windows usa ACL
+O backend guarda o envelope em `appLocalDataDir/vault/vault.json`, protegido com
+XChaCha20-Poly1305. No modo com senha mestra, a chave é derivada com Argon2id
+(64 MiB, três iterações, paralelismo 1). Chaves ficam no backend; texto em edição também ocupa a memória da WebView. Unix usa diretório 0700 e arquivos 0600; Windows usa ACL
 restrita ao usuário via PowerShell, ainda pendente de validação nativa. Logs locais
 contêm apenas códigos de operação/resultado e duração, com rotação de até 10 MiB.
 

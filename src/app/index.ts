@@ -19,7 +19,7 @@ import { finishWindowClose } from "../ipc/files";
 import { mountWorkspace } from "./workspace";
 import { native, safeError, vaultStatus } from "../ipc/client";
 import type { VaultStatus } from "../ipc/contracts";
-import { vaultForm, type VaultMode } from "../features/vault/view";
+import { systemVaultForm, vaultForm } from "../features/vault/view";
 import { bindDivider, defaults, readLayout, saveLayout } from "./layout";
 const root = document.querySelector<HTMLDivElement>("#app")!;
 let status: VaultStatus = { state: "locked", generation: 0 };
@@ -80,7 +80,7 @@ function showStatus(next: VaultStatus) {
   idle.reset();
   render();
 }
-function openVaultDialog(mode: VaultMode) {
+function openVaultDialog(mode: "change_password" | "reset") {
   const returnFocus = root.querySelector<HTMLElement>(
     mode === "reset" ? ".text-button" : "#vault-menu",
   );
@@ -92,11 +92,29 @@ function openVaultDialog(mode: VaultMode) {
   dialog.innerHTML =
     '<button class="dialog-close" aria-label="Fechar diálogo">×</button><div class="dialog-content"></div>';
   const content = dialog.querySelector<HTMLElement>(".dialog-content")!;
-  vaultForm(content, mode, (next) => {
+  const fields = document.createElement("div");
+  content.append(fields);
+  const done = (next: VaultStatus) => {
     dialog.close();
     showStatus(next);
-  });
+  };
+  if (mode === "reset" || !status.systemProtected) {
+    vaultForm(fields, mode, done);
+  } else {
+    fields.innerHTML = '<h1>Proteção do sistema</h1><p class="muted">O sistema protege a chave do cofre. Sua sessão pode autorizar o desbloqueio automaticamente.</p>';
+  }
   if (mode === "change_password") {
+    const change = document.createElement("button");
+    change.className = "text-button";
+    change.textContent = status.systemProtected ? "Usar senha mestra" : "Usar proteção do sistema";
+    change.onclick = () => {
+      if (fields.querySelector('[aria-busy="true"]')) return;
+      const nextMode = status.systemProtected ? "use_password" : "migrate_system";
+      vaultForm(fields, nextMode, done, status.generation);
+      change.remove();
+      fields.querySelector("input")?.focus();
+    };
+    fields.append(change);
     const prefs = document.createElement("section");
     prefs.className = "vault-preferences";
     prefs.innerHTML =
@@ -121,15 +139,15 @@ async function lock() {
 }
 function failedLockForm(container: HTMLElement) {
   container.innerHTML =
-    '<p class="eyebrow">BLOQUEIO INCOMPLETO</p><h1>Seu trabalho continua na memória.</h1><p class="muted">Não foi possível proteger os rascunhos no disco. Sessões foram encerradas, mas a chave permanece na memória. Confira espaço e permissões. Autentique para tentar novamente ou descartar somente os rascunhos pendentes. Não encerre o processo antes de decidir.</p><form class="vault-form"><label>Senha mestra<input type="password" name="password" required autocomplete="current-password" maxlength="1024"></label><p class="form-error" role="alert"></p><button type="submit" class="primary">Tentar proteger e reabrir</button><button type="button" class="danger">Descartar pendentes e bloquear</button></form>';
+    `<p class="eyebrow">BLOQUEIO INCOMPLETO</p><h1>Seu trabalho continua na memória.</h1><p class="muted">Não foi possível proteger os rascunhos no disco. Sessões foram encerradas, mas a chave permanece na memória. Confira espaço e permissões. Autentique para tentar novamente ou descartar somente os rascunhos pendentes. Não encerre o processo antes de decidir.</p><form class="vault-form">${status.systemProtected ? '<p class="muted">A recuperação usa o cofre do sistema.</p>' : '<label>Senha mestra<input type="password" name="password" required autocomplete="current-password" maxlength="1024"></label>'}<p class="form-error" role="alert"></p><button type="submit" class="primary">Tentar proteger e reabrir</button><button type="button" class="danger">Descartar pendentes e bloquear</button></form>`;
   const form = container.querySelector("form")!,
-    input = form.querySelector("input")!,
+    input = form.querySelector("input"),
     error = form.querySelector<HTMLElement>(".form-error")!;
   enhancePasswordInputs(form);
   const recover = async (discard: boolean) => {
     resetPasswordVisibility(form);
-    const password = input.value;
-    input.value = "";
+    const password = input?.value;
+    if (input) input.value = "";
     form.querySelectorAll("button").forEach((b) => (b.disabled = true));
     try {
       showStatus(await recoverLock(password, discard));
@@ -144,9 +162,9 @@ function failedLockForm(container: HTMLElement) {
     void recover(false);
   };
   form.querySelector<HTMLButtonElement>("button.danger")!.onclick = () => {
-    if (input.reportValidity()) void recover(true);
+    if (!input || input.reportValidity()) void recover(true);
   };
-  input.focus();
+  (input ?? form.querySelector("button"))?.focus();
 }
 function render() {
   cleanup();
@@ -162,19 +180,17 @@ function render() {
       failedLockForm(card);
       return;
     }
-    vaultForm(
-      card,
-      status.state === "missing" ? "create" : "unlock",
-      showStatus,
-    );
+    if (status.state === "missing") systemVaultForm(card, "create_system", showStatus);
+    else if (status.systemProtected) systemVaultForm(card, "unlock_system", showStatus);
+    else vaultForm(card, "unlock", showStatus);
     if (status.state === "locked") {
       const reset = document.createElement("button");
       reset.className = "text-button";
-      reset.textContent = "Esqueci minha senha / redefinir cofre";
+      reset.textContent = status.systemProtected ? "Redefinir cofre" : "Esqueci minha senha / redefinir cofre";
       reset.onclick = () => openVaultDialog("reset");
       card.append(reset);
     }
-    card.querySelector("input")?.focus();
+    (card.querySelector("input") ?? card.querySelector("button"))?.focus();
     return;
   }
   if (native) {

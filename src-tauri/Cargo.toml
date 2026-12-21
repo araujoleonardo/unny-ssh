@@ -26,6 +26,7 @@ zeroize = { version = "1", features = ["derive"] }
 rand = "0.8"
 uuid = { version = "1", features = ["v4", "serde"] }
 fs2 = "0.4"
+keyring = { version = "3.6.3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 atomicwrites = "0.4"
 russh = { version = "=0.65.1", default-features = false, features = ["ring", "rsa"] }
 russh-sftp = "=3.0.1"
