@@ -9,6 +9,7 @@ por senha/chave/Agent, terminais PTY com abas, explorador SFTP, editor remoto e
 transferências com ZIP, rascunhos recuperáveis, Docker e projetos Compose. A prévia web mantém ambientes
 simulados identificados; conexões reais funcionam no aplicativo desktop.
 
+
 ## Desenvolvimento
 
 Requisitos: Node.js 24, npm, Rust e as dependências de sistema do
