@@ -39,6 +39,12 @@ create and approve pull requests** em **Settings → Actions → General** para 
 o Release Please possa criar o PR. Se o GitHub pedir aprovação para executar os
 checks no PR automatizado, autorize a execução pela página do PR.
 
+Se a execução falhar com `GitHub Actions is not permitted to create or approve
+pull requests`, um administrador deve ativar essa opção e salvar. Depois,
+execute **Versionamento** novamente em `master`. O Release Please reaproveita a
+branch de release que já tiver sido preparada. As permissões do YAML são
+aplicadas dentro dessa política do repositório.
+
 ## Publicar por tag manualmente
 
 Antes de criar a tag, confirme que o commit inclui o workflow e todos os ajustes
