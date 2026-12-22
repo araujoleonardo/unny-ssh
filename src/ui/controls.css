@@ -254,6 +254,22 @@ dialog .muted {
   padding: 4px 0;
   font-size: 11px;
 }
+.vault-card > .text-button,
+.vault-card .vault-form > .text-button {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding-inline: 8px;
+  text-align: center;
+}
+.vault-card > .text-button {
+  margin-top: 12px;
+}
+.vault-card .text-button:hover:not(:disabled) {
+  background: transparent;
+  text-decoration: underline;
+}
 
 /* Header/toolbars use square icon targets and matched baselines. */
 .live-workspace .topbar {
@@ -305,37 +321,21 @@ dialog .muted {
   min-height: 28px;
   padding: 0;
 }
-.live-workspace .profile-actions {
-  gap: 4px;
-  padding-bottom: 8px;
-}
-.live-workspace .profile-actions button {
-  min-height: 28px;
-  height: 28px;
-  padding: 4px 8px;
-  font-size: 11px;
-  line-height: 18px;
-}
 .live-workspace .profile-select {
-  display: block;
-  height: auto;
-  min-height: 64px;
+  display: flex;
+  width: calc(100% - 16px);
+  margin: 2px 8px;
+  gap: 8px;
+  justify-content: flex-start;
   text-align: left;
-  padding: 8px;
+  padding: 3px 8px;
 }
 .live-workspace .profile-select strong {
-  line-height: 18px;
-}
-.live-workspace .profile-select small {
-  line-height: 14px;
-  margin-top: 2px;
-  font-size: 11px;
-}
-.live-workspace .profile-row > button:last-child {
-  width: 28px;
-  min-height: 28px;
-  padding: 0;
-  flex-shrink: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
 }
 .live-workspace .files-heading .context-label {
   min-width: 0;
@@ -526,14 +526,14 @@ dialog .muted {
   padding: 0 !important;
   justify-content: center;
 }
-.file-context-menu .danger {
+:is(.file-context-menu, .profile-context-menu) .danger {
   background: transparent;
   border: 0;
   border-top: 1px solid #3c3e43;
   margin-top: 4px;
   padding-top: 8px;
 }
-.file-context-menu .danger:hover {
+:is(.file-context-menu, .profile-context-menu) .danger:hover {
   background: #513438;
 }
 .connection-switcher {

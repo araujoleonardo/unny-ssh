@@ -9,7 +9,7 @@ const labels: Record<SessionInfo["state"], string> = {
   disconnected: "Desconectado",
   error: "Erro",
 };
-function badge(name: string) {
+export function createConnectionBadge(name: string) {
   const el = document.createElement("span");
   el.className = "connection-badge";
   el.textContent =
@@ -85,7 +85,8 @@ export class ConnectionPicker {
     this.active = active;
     const current = sessions.find((s) => s.id === active);
     const name = current?.profile.name ?? "Conexões";
-    if (current) this.trigger.replaceChildren(badge(current.profile.name));
+    if (current)
+      this.trigger.replaceChildren(createConnectionBadge(current.profile.name));
     else this.trigger.innerHTML = brand("mark", true);
     const label = document.createElement("span");
     label.id = "active-name";
@@ -125,7 +126,7 @@ export class ConnectionPicker {
       state.textContent = status;
       content.append(state);
     }
-    button.append(badge(name), content);
+    button.append(createConnectionBadge(name), content);
     row.append(button);
     return { row, button };
   }

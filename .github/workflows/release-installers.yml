@@ -1,4 +1,4 @@
-name: Windows release
+name: Release installers
 
 on:
   push:
@@ -17,12 +17,27 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-release-${{ inputs.tag || github.ref_name }}
+  group: release-installers-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   build:
-    runs-on: windows-latest
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            artifact: windows-x64-installer
+            path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          - platform: macOS Apple Silicon
+            os: macos-15
+            target: aarch64-apple-darwin
+            artifact: macos-arm64-installer
+            path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*_aarch64.dmg
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -34,7 +49,7 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-pc-windows-msvc
+          targets: ${{ matrix.target }}
           components: rustfmt
       - name: Check release version
         shell: bash
@@ -66,11 +81,22 @@ jobs:
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
       - name: Build Windows x64 installer
+        if: runner.os == 'Windows'
         run: npm run tauri build -- --target x86_64-pc-windows-msvc --bundles nsis --ci
+      - name: Build macOS Apple Silicon installer
+        if: runner.os == 'macOS'
+        run: npm run package:macos:local -- --target aarch64-apple-darwin --ci
+      - name: Verify macOS installer
+        if: runner.os == 'macOS'
+        run: |
+          bundle=src-tauri/target/aarch64-apple-darwin/release/bundle
+          lipo -verify_arch arm64 "$bundle/macos/UnnySSH.app/Contents/MacOS/unny-ssh"
+          codesign --verify --deep --strict "$bundle/macos/UnnySSH.app"
+          hdiutil verify "$bundle"/dmg/*_aarch64.dmg
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-x64-installer
-          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
           if-no-files-found: error
           retention-days: 14
 
@@ -85,7 +111,11 @@ jobs:
         with:
           name: windows-x64-installer
           path: installers
-      - name: Publish installer to GitHub Release
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-arm64-installer
+          path: installers
+      - name: Publish installers to GitHub Release
         uses: actions/github-script@v7
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -95,8 +125,12 @@ jobs:
             const fs = require('node:fs');
             const path = require('node:path');
             const tag = process.env.RELEASE_TAG;
-            const files = fs.readdirSync('installers').filter(name => name.endsWith('-setup.exe'));
-            if (files.length !== 1) throw new Error('Esperado exatamente um instalador Windows x64.');
+            const files = fs.readdirSync('installers');
+            const windows = files.filter(name => name.endsWith('-setup.exe'));
+            const macos = files.filter(name => name.endsWith('_aarch64.dmg'));
+            if (windows.length !== 1 || macos.length !== 1) {
+              throw new Error('Esperado um instalador Windows x64 e um DMG macOS Apple Silicon.');
+            }
             const { owner, repo } = context.repo;
             let release;
             if (process.env.RELEASE_ID) {
@@ -118,7 +152,7 @@ jobs:
             const assets = await github.paginate(github.rest.repos.listReleaseAssets, {
               owner, repo, release_id: release.id, per_page: 100,
             });
-            for (const name of files) {
+            for (const name of [...windows, ...macos]) {
               const existing = assets.find(asset => asset.name === name);
               if (existing) await github.rest.repos.deleteReleaseAsset({ owner, repo, asset_id: existing.id });
               await github.rest.repos.uploadReleaseAsset({
@@ -130,4 +164,4 @@ jobs:
             if (release.draft) await github.rest.repos.updateRelease({
               owner, repo, release_id: release.id, draft: false,
             });
-            core.notice(`Instalador publicado em ${release.html_url}`);
+            core.notice(`Instaladores publicados em ${release.html_url}`);

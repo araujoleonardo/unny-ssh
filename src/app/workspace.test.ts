@@ -3,6 +3,8 @@ import { afterEach, expect, test, vi } from "vitest";
 vi.mock("../ipc/connections", () => ({
   profilesImport: vi.fn().mockResolvedValue(null),
   profilesExport: vi.fn().mockResolvedValue(null),
+  profileDeletePrepare: vi.fn().mockResolvedValue("token"),
+  profileDelete: vi.fn().mockResolvedValue(undefined),
   closeSession: vi.fn().mockResolvedValue(undefined),
   profilesList: vi.fn().mockResolvedValue([
     {
@@ -60,7 +62,7 @@ afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
 });
-test("single selection preserves the target for double-click connection", async () => {
+test("left click connects directly from the compact profile list", async () => {
   vi.useFakeTimers();
   document.body.innerHTML = '<div id="app"></div>';
   const root = document.querySelector<HTMLElement>("#app")!;
@@ -69,13 +71,87 @@ test("single selection preserves the target for double-click connection", async 
     expect(root.querySelector(".profile-select")).not.toBeNull(),
   );
   const select = root.querySelector<HTMLButtonElement>(".profile-select")!;
+  expect(select.querySelector(".connection-badge")?.outerHTML).toBe(
+    root.querySelector(".picker-list .connection-badge")?.outerHTML,
+  );
+  expect(select.querySelector("strong")?.textContent).toBe("Fixture");
+  expect(select.children).toHaveLength(2);
+  expect(root.querySelector("#connection-list")?.children).toHaveLength(1);
   select.click();
-  expect(select.isConnected).toBe(true);
-  select.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  select.dispatchEvent(new MouseEvent("click", { detail: 2, bubbles: true }));
   await vi.waitFor(() =>
     expect(api.sessionConnect).toHaveBeenCalledWith(1, "profile", undefined),
   );
+  expect(api.sessionConnect).toHaveBeenCalledTimes(1);
+  expect(root.querySelector<HTMLElement>("#profile-menu")!.hidden).toBe(true);
   dispose();
+});
+
+test("right click opens profile actions with read-only details and confirmed deletion", async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
+  document.body.innerHTML = '<div id="app"></div>';
+  const root = document.querySelector<HTMLElement>("#app")!;
+  const dispose = mountWorkspace(root, 1, vi.fn(), vi.fn());
+  try {
+    await vi.waitFor(() =>
+      expect(root.querySelector(".profile-select")).not.toBeNull(),
+    );
+    const row = root.querySelector<HTMLButtonElement>(".profile-select")!;
+    const menu = root.querySelector<HTMLElement>("#profile-menu")!;
+    const rightClick = new MouseEvent("contextmenu", {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    row.dispatchEvent(rightClick);
+    expect(rightClick.defaultPrevented).toBe(true);
+    expect(menu.hidden).toBe(false);
+    expect(api.sessionConnect).not.toHaveBeenCalled();
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    expect([...menu.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "Conectar",
+      "Ver detalhes",
+      "Editar",
+      "Duplicar",
+      "Excluir",
+    ]);
+    menu
+      .querySelector<HTMLButtonElement>('[data-profile-action="details"]')!
+      .click();
+    expect(menu.hidden).toBe(true);
+    const details = root.querySelector<HTMLDialogElement>("dialog[open]")!;
+    expect(details.textContent).toContain("example.invalid");
+    expect(details.querySelector("input")).toBeNull();
+    details.close();
+    row.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "F10",
+        shiftKey: true,
+        bubbles: true,
+      }),
+    );
+    expect(menu.hidden).toBe(false);
+    menu
+      .querySelector<HTMLButtonElement>('[data-profile-action="remove"]')!
+      .click();
+    await vi.waitFor(() =>
+      expect(root.querySelector("dialog[open] .danger")).not.toBeNull(),
+    );
+    expect(api.profileDeletePrepare).toHaveBeenCalledWith(1, "profile");
+    expect(api.profileDelete).not.toHaveBeenCalled();
+    root.querySelector<HTMLButtonElement>("dialog[open] .danger")!.click();
+    await vi.waitFor(() =>
+      expect(api.profileDelete).toHaveBeenCalledWith(1, "profile", "token"),
+    );
+  } finally {
+    dispose();
+  }
 });
 
 test("an empty workspace reveals saved connections even if the sidebar was previously hidden", async () => {
@@ -219,7 +295,9 @@ test("disconnected sessions reconnect to their own profile and expose close-sess
     );
     // Selecting Servidor B in the sidebar must not hijack the reconnect target.
     root.querySelector<HTMLButtonElement>("#show-connections")!.click();
-    root.querySelectorAll<HTMLButtonElement>(".profile-select")[1].click();
+    root.querySelectorAll<HTMLButtonElement>(".profile-select")[1].dispatchEvent(
+      new MouseEvent("contextmenu", { button: 2, bubbles: true }),
+    );
     const reconnect =
       root.querySelector<HTMLButtonElement>("#connect-selected")!;
     expect(reconnect.textContent).toBe("Reconectar a Servidor A");

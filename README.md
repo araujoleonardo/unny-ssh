@@ -98,7 +98,10 @@ pasta inicial absoluta opcional. Escolha explicitamente salvar uma credencial no
 cofre ou informá-la apenas ao conectar. Chaves são importadas pelo seletor nativo.
 **Duplicar** cria uma cópia sem credencial; **Excluir** pede confirmação contextual.
 
-Clique no botão de conectar ou dê duplo clique no perfil. No primeiro acesso,
+Na lista lateral, cada conexão aparece com o nome e o mesmo ícone do seletor.
+Use o clique esquerdo ou pressione **Enter** com a linha em foco para conectar.
+Use o clique direito ou **Shift+F10** para abrir o menu com **Conectar**,
+**Ver detalhes**, **Editar**, **Duplicar** e **Excluir**. No primeiro acesso,
 compare a impressão digital do servidor com uma fonte confiável antes de aceitar.
 Uma chave conhecida alterada exige revisão e confirmação com o endereço do servidor.
 A checagem ocorre antes de enviar credenciais; rejeição e expiração não autenticam.
@@ -224,15 +227,16 @@ vazias. O terminal ocupa a faixa inferior e pode ser redimensionado ou recolhido
 
 ## Instalador macOS
 
-A [preparação da release macOS](docs/macos-release.md) registra os comandos,
-resultados e pendências de assinatura/notarização. Para preparar o `.app` local
-com assinatura ad hoc: `npm run build:macos:app:local`. Para gerar o DMG local:
-`npm run package:macos:local`. Esses comandos não produzem uma release notarizada.
+O GitHub Actions gera um DMG para Apple Silicon (ARM64) e o anexa à release.
+O aplicativo no DMG usa assinatura ad hoc e o pacote não é notarizado.
+Para gerar o DMG localmente, use `npm run package:macos:local`. Consulte a
+[documentação do instalador macOS](docs/macos-release.md).
 
 ## Instalador Windows
 
 O GitHub Actions calcula a próxima versão pelos commits em `master`. Ao mesclar
-o PR de versionamento, o instalador Windows x64 é gerado e publicado na release.
+o PR de versionamento, o instalador Windows x64 e o DMG para Apple Silicon são
+gerados e publicados na mesma release.
 Consulte [as regras de versão e publicação](docs/windows-release.md).
 
 ## Importação e exportação de conexões

@@ -1,6 +1,10 @@
 import { brand } from "../ui/brand";
-import { ConnectionPicker } from "../features/connections/picker";
+import {
+  ConnectionPicker,
+  createConnectionBadge,
+} from "../features/connections/picker";
 import { icon } from "../ui/icons";
+import { Popup } from "../ui/popup";
 import { ToastCenter } from "../ui/toast";
 import { DockerPanel } from "../features/docker/view";
 import {
@@ -19,6 +23,7 @@ import { safeError } from "../ipc/client";
 import type { Profile, SessionInfo, CredentialInput } from "../ipc/contracts";
 import {
   editProfile,
+  showProfileDetails,
   transientCredential,
   removeProfile,
   hostConfirmation,
@@ -54,14 +59,24 @@ export function mountWorkspace(
   root.innerHTML = `<div class="workspace live-workspace">
     <header class="topbar" data-tauri-drag-region><div class="connection-picker"><button id="connection-switcher" class="connection-switcher" aria-haspopup="menu" aria-expanded="false" aria-controls="connection-popover">${brand("mark", true)}<span id="active-name">Conexões</span></button><div id="connection-popover" role="menu" aria-label="Selecionar conexão" hidden></div></div><span class="server-badge" id="active-address" data-tauri-drag-region></span><label class="idle-setting" title="Bloquear após inatividade">${icon("lock")}<select id="lock-minutes" aria-label="Minutos de inatividade"><option>1</option><option>5</option><option>15</option><option>30</option><option>60</option><option>120</option><option>240</option></select><span>min</span></label><button id="vault-menu" title="Configurações do cofre e bloqueio" aria-label="Configurações do cofre">${icon("settings")}</button><button id="lock" title="Bloquear cofre (${mod}+Shift+L)">${icon("lock")}<span>Bloquear</span></button></header>
     <nav class="rail" aria-label="Ferramentas"><button id="connections-tool" aria-label="Mostrar ou ocultar conexões" title="Conexões (${mod}+B)" aria-pressed="true">${icon("folder")}</button><button id="overview-tool" aria-label="Visão geral" title="Visão geral" aria-pressed="true">${icon("home")}</button><button id="docker-tool" aria-label="Docker" title="Docker" aria-pressed="false">${icon("docker")}</button><div class="rail-bottom"><button id="terminal-tool" aria-label="Mostrar ou ocultar terminal" title="Terminal (${mod}+J)" aria-pressed="true">${icon("terminal")}</button><button id="restore" aria-label="Restaurar layout" title="Restaurar layout">${icon("restore")}</button></div></nav>
-    <aside class="sidebar island" aria-label="Conexões e arquivos"><section id="connections-panel" class="side-panel"><div class="panel-heading"><h2>Conexões</h2><span class="count" id="profile-count">0</span><button id="show-files" aria-label="Voltar aos arquivos" title="Voltar aos arquivos">${icon("folder")}</button><button id="new-profile" aria-label="Nova conexão" title="Nova conexão">${icon("plus")}</button></div><label class="search">${icon("search")}<input id="search" placeholder="Pesquisar conexões" aria-label="Pesquisar conexões"></label><div class="profile-actions"><button id="edit-profile" disabled>Editar</button><button id="duplicate-profile" disabled>Duplicar</button><button id="remove-profile" disabled>Excluir</button></div><div class="profile-backup-actions"><button id="import-profiles">${icon("upload")}Importar JSON</button><button id="export-profiles">${icon("download")}Exportar JSON</button></div><div id="connection-list" role="group" aria-label="Conexões salvas"></div><p id="profiles-empty" class="empty" role="status">Carregando conexões…</p></section><section id="files-panel" class="side-panel" hidden><div class="files-heading"><h2>Arquivos</h2><span class="context-label" id="files-context">Sem sessão</span><button id="show-connections" aria-label="Mostrar conexões salvas" title="Conexões salvas">${icon("connection")}</button></div><div id="file-browser"></div></section></aside>
+    <aside class="sidebar island" aria-label="Conexões e arquivos"><section id="connections-panel" class="side-panel"><div class="panel-heading"><h2>Conexões</h2><span class="count" id="profile-count">0</span><button id="show-files" aria-label="Voltar aos arquivos" title="Voltar aos arquivos">${icon("folder")}</button><button id="new-profile" aria-label="Nova conexão" title="Nova conexão">${icon("plus")}</button></div><label class="search">${icon("search")}<input id="search" placeholder="Pesquisar conexões" aria-label="Pesquisar conexões"></label><div class="profile-backup-actions"><button id="import-profiles">${icon("upload")}Importar JSON</button><button id="export-profiles">${icon("download")}Exportar JSON</button></div><div id="connection-list" role="group" aria-label="Conexões salvas"></div><p id="profiles-empty" class="empty" role="status">Carregando conexões…</p></section><section id="files-panel" class="side-panel" hidden><div class="files-heading"><h2>Arquivos</h2><span class="context-label" id="files-context">Sem sessão</span><button id="show-connections" aria-label="Mostrar conexões salvas" title="Conexões salvas">${icon("connection")}</button></div><div id="file-browser"></div></section></aside>
     <div id="sidebar-divider" class="divider vertical" role="separator" tabindex="0" aria-label="Largura do painel lateral" aria-orientation="vertical" aria-valuemin="190" aria-valuemax="420"></div>
     <main class="center"><section class="editor-island island" aria-label="Área de trabalho"><div class="editor-tabs"><div id="document-tabs"></div><div class="workspace-tools"><button id="overview-tab" class="tab-active" title="Início" aria-label="Início">${icon("home")}</button><button id="docker-tab">Docker</button><button id="drafts-tab">Rascunhos</button></div><span class="context-label" id="editor-context" hidden>Sem sessão</span></div><div class="session-overview" id="overview"><div class="welcome-brand">${brand("compact")}</div><h1 id="session-title">Abra uma conexão.</h1><p class="muted" id="session-detail">Cadastre um servidor e abra uma sessão SSH para trabalhar no terminal.</p><p id="session-error" role="alert"></p><div class="overview-actions"><button class="primary" id="connect-selected">Nova conexão</button><button id="disconnect" disabled>Desconectar</button><button id="close-session" hidden>Fechar sessão</button></div></div><div id="documents-view" hidden><div id="document-editor"></div></div><div id="transfer-panel" hidden></div><div id="drafts-view" class="session-overview" hidden><p class="eyebrow">TRABALHO PROTEGIDO</p><h1>Rascunhos recuperáveis.</h1><p class="muted">Conecte o perfil original para recuperar em uma aba. Nada é gravado no servidor automaticamente.</p><div id="draft-list"></div></div><div id="docker-view" class="docker-live" hidden></div></section></main>
     <div id="terminal-divider" class="divider horizontal" role="separator" tabindex="0" aria-label="Altura do terminal" aria-orientation="horizontal" aria-valuemin="140" aria-valuemax="460"></div>
     <section class="terminal-island island" aria-label="Terminal"><div class="panel-heading"><h2>Terminal <span class="muted" id="terminal-context">/ sem sessão</span></h2><div class="terminal-actions"><button id="new-terminal" disabled>+ Terminal</button><button id="copy-terminal" title="Copiar seleção (${isMac ? "Cmd+C" : "Ctrl+Shift+C"})" disabled>Copiar</button><button id="paste-terminal" title="Colar no servidor ativo (${mod}+V)" disabled>Colar</button><button id="interrupt-terminal" title="Enviar Ctrl+C ao servidor ativo" disabled>Ctrl+C</button><button id="hide-terminal" aria-label="Recolher terminal" title="Recolher terminal (${mod}+J)">−</button></div></div><div id="terminal-tabs" class="terminal-tabs" role="group" aria-label="Abas de terminal"></div><div id="terminal-surface" class="terminal-surface terminal-empty"></div></section>
-    <footer class="statusbar"><span id="session-status">Sem conexão SSH</span><button type="button" id="notice" class="status-notice" role="status" title="Cofre local protegido">Cofre local protegido</button><span>SSH / UTF-8 / unny-ssh</span></footer></div>`;
+    <footer class="statusbar"><span id="session-status">Sem conexão SSH</span><button type="button" id="notice" class="status-notice" role="status" title="Cofre local protegido">Cofre local protegido</button><span>SSH / UTF-8 / unny-ssh</span></footer></div>
+    <div id="profile-menu" class="profile-context-menu" role="menu" aria-label="Ações da conexão" hidden>
+      <button type="button" role="menuitem" data-profile-action="connect">${icon("connection")}Conectar</button>
+      <button type="button" role="menuitem" data-profile-action="details">${icon("info")}Ver detalhes</button>
+      <button type="button" role="menuitem" data-profile-action="edit">${icon("edit")}Editar</button>
+      <button type="button" role="menuitem" data-profile-action="duplicate">${icon("copy")}Duplicar</button>
+      <button type="button" role="menuitem" data-profile-action="remove" class="danger">${icon("trash")}Excluir</button>
+    </div>`;
   const element = <T extends HTMLElement>(selector: string) =>
     root.querySelector<T>(selector)!;
+  const profileMenu = new Popup(element("#profile-menu"));
+  const profileList = element("#connection-list");
+  profileList.onscroll = () => profileMenu.close(false);
   const copyText = async (text: string) => {
     try {
       await api.clipboardWrite(generation, text);
@@ -336,6 +351,7 @@ export function mountWorkspace(
     );
   };
   const apply = () => {
+    if (layout.sidebarHidden) profileMenu.close(false);
     workspace.style.setProperty("--sidebar", `${layout.sidebar}px`);
     workspace.style.setProperty(
       "--terminal",
@@ -444,26 +460,6 @@ export function mountWorkspace(
   const newProfile = () =>
     editProfile(generation, undefined, () => void invoke(refreshProfiles));
   element<HTMLButtonElement>("#new-profile").onclick = newProfile;
-  element<HTMLButtonElement>("#edit-profile").onclick = () => {
-    if (profile())
-      editProfile(generation, profile(), () => void invoke(refreshProfiles));
-  };
-  element<HTMLButtonElement>("#duplicate-profile").onclick = () =>
-    void invoke(async () => {
-      const p = profile();
-      if (p) {
-        const copy = await api.profileDuplicate(generation, p.id!);
-        selected = copy.id!;
-        report("Conexão duplicada sem copiar a credencial.");
-        await refreshProfiles();
-      }
-    });
-  element<HTMLButtonElement>("#remove-profile").onclick = () =>
-    void invoke(async () => {
-      const p = profile();
-      if (p)
-        await removeProfile(generation, p, () => void invoke(refreshProfiles));
-    });
   const connect = async (p: Profile, credential?: CredentialInput) => {
     const session = await api.sessionConnect(generation, p.id!, credential);
     if (!alive) return;
@@ -475,17 +471,52 @@ export function mountWorkspace(
     drawSessions();
     drawContext();
   };
-  const connectProfile = (p: Profile) => {
+  const selectProfile = (p: Profile) => {
     selected = p.id!;
+    for (const item of profileList.querySelectorAll<HTMLButtonElement>(
+      ".profile-select",
+    )) {
+      item.classList.toggle("selected", item.dataset.profileId === selected);
+    }
+  };
+  const connectProfile = (p: Profile) => {
+    selectProfile(p);
     if (p.authMode !== "agent" && !p.hasSavedSecret)
       transientCredential(generation, p, (credential) =>
         connect(p, credential),
       );
     else void invoke(() => connect(p));
   };
+  const profileActions = {
+    connect: connectProfile,
+    details: showProfileDetails,
+    edit: (p: Profile) =>
+      editProfile(generation, p, () => void invoke(refreshProfiles)),
+    duplicate: (p: Profile) =>
+      void invoke(async () => {
+        const copy = await api.profileDuplicate(generation, p.id!);
+        selected = copy.id!;
+        report("Conexão duplicada sem copiar a credencial.");
+        await refreshProfiles();
+      }),
+    remove: (p: Profile) =>
+      void invoke(() =>
+        removeProfile(generation, p, () => void invoke(refreshProfiles)),
+      ),
+  };
+  for (const [action, run] of Object.entries(profileActions)) {
+    const button = element<HTMLButtonElement>(
+      `[data-profile-action="${action}"]`,
+    );
+    button.onclick = () => {
+      const p = profile();
+      profileMenu.close();
+      if (p) run(p);
+    };
+  }
   function drawProfiles() {
-    const list = element("#connection-list");
-    list.replaceChildren();
+    profileMenu.close(false);
+    profileList.replaceChildren();
     const query =
       element<HTMLInputElement>("#search").value.toLocaleLowerCase();
     let count = 0;
@@ -495,50 +526,43 @@ export function mountWorkspace(
       )
         continue;
       count++;
-      const row = document.createElement("div");
-      row.className = `profile-row ${p.id === selected ? "selected" : ""}`;
-      row.dataset.profileId = p.id!;
       const select = document.createElement("button");
       select.className = "profile-select";
-      select.setAttribute("aria-pressed", String(p.id === selected));
-      const name = document.createElement("strong"),
-        address = document.createElement("small"),
-        state = document.createElement("small");
+      select.dataset.profileId = p.id!;
+      select.type = "button";
+      select.classList.toggle("selected", p.id === selected);
+      select.setAttribute("aria-haspopup", "menu");
+      select.setAttribute("aria-controls", "profile-menu");
+      select.setAttribute("aria-expanded", "false");
+      const name = document.createElement("strong");
       name.textContent = p.name;
-      address.textContent = `${p.username}@${p.host}:${p.port}`;
-      const related = sessions.filter((s) => s.profile.id === p.id);
-      const live =
-        related.find((s) => s.state === "connected") ??
-        related.find(
-          (s) => s.state === "host_pending" || s.state === "connecting",
-        ) ??
-        related.find((s) => s.state === "error");
-      state.textContent = live ? states[live.state] : "Desconectado";
-      select.append(name, address, state);
-      select.onclick = () => {
-        selected = p.id!;
-        for (const item of list.querySelectorAll<HTMLElement>(".profile-row")) {
-          const chosen = item.dataset.profileId === selected;
-          item.classList.toggle("selected", chosen);
-          item
-            .querySelector(".profile-select")
-            ?.setAttribute("aria-pressed", String(chosen));
-        }
-        for (const id of [
-          "edit-profile",
-          "duplicate-profile",
-          "remove-profile",
-        ])
-          element<HTMLButtonElement>(`#${id}`).disabled = false;
-        drawContext();
+      select.title = p.name;
+      select.append(createConnectionBadge(p.name), name);
+      select.onclick = (event) => {
+        if (event.detail > 1) return;
+        profileMenu.close();
+        connectProfile(p);
       };
-      select.ondblclick = () => connectProfile(p);
-      const connectButton = document.createElement("button");
-      connectButton.textContent = "↗";
-      connectButton.setAttribute("aria-label", `Conectar a ${p.name}`);
-      connectButton.onclick = () => connectProfile(p);
-      row.append(select, connectButton);
-      list.append(row);
+      const openMenu = (x?: number, y?: number) => {
+        profileMenu.close(false);
+        selectProfile(p);
+        drawContext();
+        profileMenu.show(select, x, y);
+      };
+      select.oncontextmenu = (event) => {
+        event.preventDefault();
+        openMenu(event.clientX, event.clientY);
+      };
+      select.onkeydown = (event) => {
+        if (
+          event.key === "ContextMenu" ||
+          (event.shiftKey && event.key === "F10")
+        ) {
+          event.preventDefault();
+          openMenu();
+        }
+      };
+      profileList.append(select);
     }
     element("#profile-count").textContent = String(profiles.length);
     const empty = element("#profiles-empty");
@@ -546,8 +570,6 @@ export function mountWorkspace(
     empty.textContent = profiles.length
       ? "Nenhuma conexão encontrada."
       : "Nenhuma conexão salva. Use + para cadastrar seu primeiro servidor.";
-    for (const id of ["edit-profile", "duplicate-profile", "remove-profile"])
-      element<HTMLButtonElement>(`#${id}`).disabled = !profile();
   }
   element<HTMLInputElement>("#search").oninput = drawProfiles;
   function closeSession(id: string) {
@@ -562,7 +584,6 @@ export function mountWorkspace(
       sessions = sessions.filter((s) => s.id !== session.id);
       if (active === session.id) active = sessions[0]?.id;
       drawSessions();
-      drawProfiles();
       drawContext();
     });
   }
@@ -582,6 +603,7 @@ export function mountWorkspace(
     picker.update(profiles, sessions, active);
     element("#connections-panel").hidden =
       !!session && sidebarMode !== "connections";
+    if (element("#connections-panel").hidden) profileMenu.close(false);
     element("#files-panel").hidden = !session || sidebarMode !== "files";
     element("#show-files").hidden = !session;
     element("#active-address").textContent = address;
@@ -759,7 +781,6 @@ export function mountWorkspace(
         if (!active || !sessions.some((s) => s.id === active))
           active = sessions[0]?.id;
         drawSessions();
-        drawProfiles();
         drawContext();
       }
       for (const session of sessions) {
@@ -838,6 +859,7 @@ export function mountWorkspace(
     alive = false;
     toasts.dispose();
     picker.dispose();
+    profileMenu.dispose();
     docker.dispose();
     browser.dispose();
     editor?.dispose();

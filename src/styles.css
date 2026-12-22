@@ -661,50 +661,6 @@ dialog h1 {
   font-size: 20px;
   padding: 0 6px;
 }
-.profile-actions {
-  display: flex;
-  gap: 2px;
-  padding: 0 10px 12px;
-}
-.profile-actions button {
-  font-size: 10px;
-  padding: 5px 7px;
-}
-.profile-row {
-  display: flex;
-  align-items: center;
-  margin: 4px 8px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-}
-.profile-row.selected {
-  background: #30394d;
-  border-color: #43516d;
-}
-.profile-select {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-  padding: 10px;
-}
-.profile-select strong,
-.profile-select small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.profile-select strong {
-  font-size: 12px;
-  font-weight: 500;
-}
-.profile-select small {
-  font-size: 10px;
-  margin-top: 3px;
-}
-.profile-row > button:last-child {
-  margin-right: 4px;
-}
 .live-workspace #connection-list {
   overflow: auto;
   max-height: 45%;
@@ -839,6 +795,19 @@ dialog h1 {
 }
 .connection-dialog h1 {
   padding-right: 18px;
+}
+.profile-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 0;
+}
+.profile-details dt {
+  color: var(--muted);
+}
+.profile-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .connection-target {
   font:
@@ -1432,35 +1401,10 @@ dialog h1 {
   overflow: auto;
   min-height: 0;
 }
-.live-workspace .profile-row {
-  border-radius: 5px;
-  margin: 2px 8px;
-}
-.live-workspace .profile-row.selected,
+.live-workspace .profile-select.selected,
 .live-workspace .remote-file.selected {
   background: #303338;
   border-color: transparent;
-}
-.live-workspace .profile-select {
-  padding: 8px;
-}
-.live-workspace .profile-select[aria-pressed="true"] {
-  background: transparent;
-  color: inherit;
-}
-.live-workspace .profile-select strong {
-  font-size: 12px;
-  font-weight: 500;
-}
-.live-workspace .profile-select small {
-  color: var(--muted);
-}
-.live-workspace .profile-row.selected .profile-select small {
-  color: #b0b4be;
-}
-.live-workspace .profile-actions {
-  padding: 0 8px 6px;
-  border-bottom: 1px solid #282a2e;
 }
 .live-workspace #file-browser {
   min-height: 0;
@@ -1837,11 +1781,14 @@ dialog h1 {
 .file-context-menu {
   width: 240px;
 }
-.file-context-menu button {
+.profile-context-menu {
+  width: 184px;
+}
+:is(.file-context-menu, .profile-context-menu) button {
   width: 100%;
   font-size: 12px;
 }
-.file-context-menu .danger {
+:is(.file-context-menu, .profile-context-menu) .danger {
   color: #e89898;
   border-top: 1px solid #3c3e43;
   border-radius: 0;

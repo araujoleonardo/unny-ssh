@@ -44,6 +44,32 @@ export function dialog(title: string) {
     },
   };
 }
+export function showProfileDetails(profile: Profile) {
+  const d = dialog("Detalhes da conexão");
+  const authLabels: Record<AuthMode, string> = {
+    password: "Senha",
+    key: "Chave privada",
+    agent: "SSH Agent",
+  };
+  const details = document.createElement("dl");
+  details.className = "profile-details";
+  for (const [label, value] of [
+    ["Nome", profile.name],
+    ["Host / IP", profile.host],
+    ["Porta", String(profile.port)],
+    ["Usuário", profile.username],
+    ["Autenticação", authLabels[profile.authMode]],
+    ["Diretório inicial", profile.initialDirectory ?? "Padrão do servidor"],
+  ]) {
+    const term = document.createElement("dt");
+    const description = document.createElement("dd");
+    term.textContent = label;
+    description.textContent = value;
+    details.append(term, description);
+  }
+  d.body.append(details);
+  d.show();
+}
 function credentialFields(
   container: HTMLElement,
   mode: AuthMode,

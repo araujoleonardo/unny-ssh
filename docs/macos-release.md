@@ -3,6 +3,16 @@
 Revisão de 14/11/2026, versão 0.1.0. DMG local ARM64 gerado e verificado;
 distribuição notarizada e teste de instalação continuam pendentes.
 
+## Build pelo GitHub Actions
+
+O workflow [Release installers](../.github/workflows/release-installers.yml)
+gera `UnnySSH_<versão>_aarch64.dmg` para Apple Silicon quando o Release Please
+cria uma release ou quando uma tag de versão é enviada. O job confere a
+arquitetura, a assinatura ad hoc do aplicativo e a integridade do DMG. Depois
+que os builds macOS e Windows passam, os dois instaladores são anexados à
+mesma release. O DMG também fica disponível por 14 dias como artifact
+`macos-arm64-installer`. Esse fluxo não usa Developer ID nem notarização.
+
 ## Ajustes aplicados
 
 - Removidos os metadados de template `A Tauri App` e autor `you`.
@@ -69,15 +79,15 @@ O parâmetro de assinatura local não produz identidade Developer ID nem ticket 
 notarização. Uma assinatura válida em `codesign --verify` verifica a integridade
 local; não equivale à aprovação do Gatekeeper para distribuição pública.
 
-## Distribuição pública
+## Distribuição notarizada
 
 `security find-identity -v -p codesigning` encontrou **zero identidades válidas**
 no ambiente revisado. Não foi realizada submissão à Apple. O comando de
 notarização está disponível nas Command Line Tools (`xcrun --find notarytool`).
 
-Para publicar, disponibilize a identidade **Developer ID Application** e as
-credenciais de notarização no ambiente de build, nunca no repositório. Use a
-configuração principal, sem `tauri.macos-local.conf.json`:
+Para distribuir uma versão notarizada, disponibilize a identidade **Developer ID
+Application** e as credenciais de notarização no ambiente de build, nunca no
+repositório. Use a configuração principal, sem `tauri.macos-local.conf.json`:
 
 ```sh
 npm run tauri build -- --bundles app,dmg
