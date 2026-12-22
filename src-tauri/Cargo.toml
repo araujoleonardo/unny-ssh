@@ -1,6 +1,6 @@
 [package]
 name = "unny-ssh"
-version = "0.2.0"
+version = "0.2.1"
 description = "Workspace SSH com terminal, SFTP e gerenciamento Docker."
 edition = "2024"
 

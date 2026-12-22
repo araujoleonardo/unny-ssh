@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/araujoleonardo/unny-ssh/compare/v0.2.0...v0.2.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* correcoes workflow ([2c77e72](https://github.com/araujoleonardo/unny-ssh/commit/2c77e728bf5881fb686a2e4ab9716848b6b0e6af))
+
 ## [0.2.0](https://github.com/araujoleonardo/unny-ssh/compare/v0.1.0...v0.2.0) (2026-12-22)
 
 
