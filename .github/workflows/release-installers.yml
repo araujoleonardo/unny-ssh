@@ -90,7 +90,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           bundle=src-tauri/target/aarch64-apple-darwin/release/bundle
-          lipo -verify_arch arm64 "$bundle/macos/UnnySSH.app/Contents/MacOS/unny-ssh"
+          lipo "$bundle/macos/UnnySSH.app/Contents/MacOS/unny-ssh" -verify_arch arm64
           codesign --verify --deep --strict "$bundle/macos/UnnySSH.app"
           hdiutil verify "$bundle"/dmg/*_aarch64.dmg
       - uses: actions/upload-artifact@v4
