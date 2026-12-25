@@ -149,6 +149,7 @@ pub fn run() {
             commands::docker::compose_status,
             commands::docker::compose_prepare,
             commands::docker::compose_apply,
+            commands::monitor::monitor_snapshot,
             commands::lifecycle::workspace_lock,
             commands::lifecycle::workspace_recover,
             commands::lifecycle::drafts_list,

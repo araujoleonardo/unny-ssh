@@ -323,13 +323,27 @@ test("rail reflects aria-pressed state and shortcuts work with Caps Lock and Cmd
     expect(root.querySelector(".profile-select")).not.toBeNull(),
   );
   const dockerTool = root.querySelector<HTMLButtonElement>("#docker-tool")!;
+  const monitorTool = root.querySelector<HTMLButtonElement>("#monitor-tool")!;
   const overviewTool = root.querySelector<HTMLButtonElement>("#overview-tool")!;
   const terminalTool = root.querySelector<HTMLButtonElement>("#terminal-tool")!;
   expect(overviewTool.getAttribute("aria-pressed")).toBe("true");
   expect(dockerTool.getAttribute("aria-pressed")).toBe("false");
+  expect(monitorTool.getAttribute("aria-pressed")).toBe("false");
+  expect(root.querySelector("#overview-tab")).toBeNull();
+  expect(root.querySelector("#docker-tab")).toBeNull();
+  expect(
+    [...root.querySelectorAll(".workspace-tools button")].map((b) => b.id),
+  ).toEqual(["drafts-tab"]);
+
   dockerTool.click();
   expect(overviewTool.getAttribute("aria-pressed")).toBe("false");
   expect(dockerTool.getAttribute("aria-pressed")).toBe("true");
+  expect(monitorTool.getAttribute("aria-pressed")).toBe("false");
+
+  monitorTool.click();
+  expect(dockerTool.getAttribute("aria-pressed")).toBe("false");
+  expect(monitorTool.getAttribute("aria-pressed")).toBe("true");
+  expect(root.querySelector<HTMLElement>("#monitor-view")!.hidden).toBe(false);
 
   window.dispatchEvent(
     new KeyboardEvent("keydown", { key: "J", ctrlKey: true, bubbles: true }),

@@ -1848,6 +1848,191 @@ dialog h1 {
   height: 24px;
   aspect-ratio: 1 / 1;
 }
+
+/* System Monitor panel (aligned with Docker panel layout and tokens) */
+.monitor-live {
+  overflow: auto;
+  min-height: 0;
+  padding: 20px;
+  height: 100%;
+}
+.monitor-live[hidden] {
+  display: none;
+}
+.monitor-live .monitor-intro {
+  padding: 0;
+  margin-bottom: 18px;
+}
+.monitor-live .monitor-nav {
+  padding: 0;
+  gap: 4px;
+  border-bottom: 1px solid #353b49;
+}
+.monitor-live .monitor-nav button {
+  min-height: 32px;
+  font-size: 12px;
+}
+.monitor-toolbar {
+  justify-content: flex-end;
+}
+.monitor-toolbar .monitor-filter {
+  margin-right: auto;
+}
+.monitor-interval {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  background: #202224;
+  border: 1px solid #35383d;
+  border-radius: 5px;
+  height: 32px;
+  padding: 0 8px;
+}
+.monitor-interval select {
+  background: transparent;
+  color: #e1e4ee;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.monitor-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.monitor-strip-item {
+  background: #202224;
+  border: 1px solid #35383d;
+  border-radius: 7px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.monitor-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+}
+.monitor-strip-item strong {
+  font-size: 12px;
+  font-weight: 500;
+  color: #e1e4ee;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.monitor-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+.monitor-card,
+.monitor-detail-card,
+.monitor-disk-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.monitor-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e1e4ee;
+}
+.monitor-card-title .ui-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.monitor-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: #14161a;
+  border: 1px solid #2e3138;
+  overflow: hidden;
+}
+.monitor-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.monitor-bar-fill.tone-running {
+  background: #7d9cec;
+}
+.monitor-bar-fill.tone-warning {
+  background: #e5b567;
+}
+.monitor-bar-fill.tone-stopped {
+  background: #e06c75;
+}
+.monitor-bar-fill.tone-neutral {
+  background: #5c6370;
+}
+.monitor-kv {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 12px;
+}
+.monitor-kv dt {
+  color: var(--muted);
+}
+.monitor-kv dd {
+  margin: 0;
+  color: #d6dae6;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.monitor-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.monitor-disk-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px;
+}
+.monitor-disk-card p {
+  margin: 0;
+}
+.monitor-sparkline {
+  background: #181a1c;
+  border: 1px solid #2d3036;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.monitor-sparkline-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.monitor-sparkline svg {
+  display: block;
+  width: 100%;
+  height: 48px;
+}
+.sparkline-line {
+  fill: none;
+  stroke: #7d9cec;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.sparkline-area {
+  fill: rgba(125, 156, 236, 0.16);
+}
 .vault-mark {
   margin-bottom: 24px;
   letter-spacing: normal;

@@ -8,3 +8,4 @@ pub mod transfers;
 pub mod vault;
 
 pub mod docker;
+pub mod monitor;
