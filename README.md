@@ -133,8 +133,9 @@ cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 npm run tauri build
 ```
 
-A CI em `.github/workflows/native.yml` prepara builds e testes para macOS e
-Windows. O smoke da WebView de cada plataforma é feito à parte.
+A CI em `.github/workflows/ci-release.yml` executa os testes de frontend/Rust e
+gerencia tags e releases via Release Please. O empacotamento nativo (`npm run tauri build`)
+é executado localmente conforme necessário.
 Consulte [as evidências e limitações](docs/20261113233733-prd-unny-ssh/validation-1-3.md)
 das tasks 1–3, [as evidências das tasks 4–6](docs/20261113233733-prd-unny-ssh/validation-4-6.md)
 e [o estado das tasks](docs/20261113233733-prd-unny-ssh/state.md).
