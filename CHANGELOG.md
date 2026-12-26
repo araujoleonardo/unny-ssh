@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0](https://github.com/araujoleonardo/unny-ssh/compare/v0.2.1...v0.3.0) (2026-12-26)
+
+
+### Features
+
+* add native menus and About dialog ([58932e6](https://github.com/araujoleonardo/unny-ssh/commit/58932e67b94de50de431a186188f78a7e7344f12))
+* add remote system monitor for SSH sessions ([33fb8fa](https://github.com/araujoleonardo/unny-ssh/commit/33fb8fa698b932a8f9614c1a26600b63a67d8cc5))
+
+
+### Bug Fixes
+
+* consolidate testing and releases in a Linux workflow ([ba94548](https://github.com/araujoleonardo/unny-ssh/commit/ba94548de426e47a129e293686e322cd7e47e823))
+* update features, shortcuts, and release workflow in README ([1da3735](https://github.com/araujoleonardo/unny-ssh/commit/1da3735f079de04dc136de02f7379458e4ec19c6))
+
 ## [0.2.1](https://github.com/araujoleonardo/unny-ssh/compare/v0.2.0...v0.2.1) (2026-12-22)
 
 
