@@ -1,4 +1,5 @@
 import { invoke, isTauri, Channel } from "@tauri-apps/api/core";
+import packageJson from "../../package.json";
 import type {
   AppError,
   StreamEvent,
@@ -69,5 +70,33 @@ export async function openStream(
     await invoke("stream_cancel", { operationId, generation });
   };
 }
+
+export interface AppInfo {
+  name: string;
+  version: string;
+  description: string;
+  os: string;
+  arch: string;
+  tauriVersion: string;
+}
+
+export const fallbackAppInfo: AppInfo = {
+  name: "UnnySSH",
+  version: packageJson.version,
+  description:
+    "Workspace SSH desktop com terminal PTY, SFTP, editor remoto, Docker e monitor de sistema.",
+  os: "web",
+  arch: "browser",
+  tauriVersion: "2",
+};
+
+export const appInfo = async (): Promise<AppInfo> => {
+  if (!native) return fallbackAppInfo;
+  try {
+    return await invoke<AppInfo>("app_info");
+  } catch {
+    return fallbackAppInfo;
+  }
+};
 
 export const resetChallenge = () => invoke<string>("reset_challenge");

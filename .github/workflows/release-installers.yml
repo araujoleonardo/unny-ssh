@@ -51,6 +51,9 @@ jobs:
         with:
           targets: ${{ matrix.target }}
           components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
       - name: Check release version
         shell: bash
         env:

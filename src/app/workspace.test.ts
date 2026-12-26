@@ -356,5 +356,13 @@ test("rail reflects aria-pressed state and shortcuts work with Caps Lock and Cmd
   expect(
     root.querySelector<HTMLElement>("#connection-popover")!.hidden,
   ).toBe(false);
+
+  // Native menu actions drive views, layout, and about modal cleanly.
+  dispose.handleMenuAction("view-overview");
+  expect(overviewTool.getAttribute("aria-pressed")).toBe("true");
+  dispose.handleMenuAction("view-monitor");
+  expect(monitorTool.getAttribute("aria-pressed")).toBe("true");
+  dispose.handleMenuAction("restore-layout");
+  expect(terminalTool.getAttribute("aria-pressed")).toBe("true");
   dispose();
 });

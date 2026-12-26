@@ -2033,6 +2033,159 @@ dialog h1 {
 .sparkline-area {
   fill: rgba(125, 156, 236, 0.16);
 }
+
+/* Overview quick actions */
+.overview-quick-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(170px, 210px));
+  gap: 8px;
+  margin-top: 8px;
+  max-width: 440px;
+  width: 100%;
+  justify-content: center;
+}
+.overview-quick-actions button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #202224;
+  border: 1px solid #35383d;
+}
+.overview-quick-actions button:hover {
+  background: #2a2d31;
+  border-color: #4a5060;
+}
+.overview-quick-actions .ui-icon {
+  color: var(--accent);
+}
+.overview-quick-actions strong,
+.overview-quick-actions small {
+  display: block;
+}
+.overview-quick-actions strong {
+  font-size: 12px;
+  font-weight: 500;
+  color: #e1e4ee;
+}
+.overview-quick-actions small {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+/* Statusbar clickable About button */
+.status-about {
+  font-size: 11px;
+  padding: 1px 6px;
+  color: #b2bbcf;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.status-about:hover {
+  background: #303338;
+  color: #e1e4ee;
+}
+
+/* Project details / About dialog */
+.about-dialog {
+  width: min(560px, calc(100% - 36px));
+  padding: 26px 28px;
+}
+.about-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding-right: 24px;
+}
+.about-logo {
+  flex-shrink: 0;
+}
+.about-title-group {
+  min-width: 0;
+}
+.about-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.about-dialog h1 {
+  font-size: 22px;
+  margin: 0;
+}
+.about-version {
+  font:
+    11px Menlo,
+    Consolas,
+    monospace;
+  color: #cad7f3;
+  background: #293e65;
+  border: 1px solid #3d5989;
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+.about-header .muted {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.about-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid #353b49;
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+.about-tabs button {
+  font-size: 12px;
+  padding: 6px 12px;
+}
+.about-details,
+.shortcuts-list {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) 1fr;
+  gap: 8px 16px;
+  margin: 0 0 18px;
+  font-size: 12px;
+}
+.about-details dt {
+  color: var(--muted);
+}
+.about-details dd,
+.shortcuts-list dd {
+  margin: 0;
+  color: #dce1ee;
+  overflow-wrap: anywhere;
+}
+.shortcuts-list {
+  max-height: 44vh;
+  overflow: auto;
+  padding-right: 4px;
+}
+.shortcuts-list kbd {
+  display: inline-block;
+  font:
+    11px Menlo,
+    Consolas,
+    monospace;
+  color: #dce4ff;
+  background: #181a1c;
+  border: 1px solid #3c4253;
+  border-radius: 5px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+.about-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.about-actions .primary {
+  padding: 8px 16px;
+}
 .vault-mark {
   margin-bottom: 24px;
   letter-spacing: normal;

@@ -248,6 +248,29 @@ mod tests {
     }
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub name: &'static str,
+    pub version: &'static str,
+    pub description: &'static str,
+    pub os: &'static str,
+    pub arch: &'static str,
+    pub tauri_version: &'static str,
+}
+
+#[tauri::command]
+pub fn app_info() -> AppInfo {
+    AppInfo {
+        name: "UnnySSH",
+        version: env!("CARGO_PKG_VERSION"),
+        description: "Workspace SSH desktop com terminal PTY, SFTP, editor remoto, Docker e monitor de sistema.",
+        os: std::env::consts::OS,
+        arch: std::env::consts::ARCH,
+        tauri_version: tauri::VERSION,
+    }
+}
+
 #[tauri::command]
 pub fn reset_challenge(state: State<'_, Arc<AppState>>) -> Result<Uuid> {
     let vault = state.vault.try_lock().map_err(|_| busy())?;

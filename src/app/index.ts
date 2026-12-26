@@ -17,6 +17,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { finishWindowClose } from "../ipc/files";
 import { mountWorkspace } from "./workspace";
+import { showAboutDialog, type AboutTab } from "../features/about/dialog";
 import { native, safeError, vaultStatus } from "../ipc/client";
 import type { VaultStatus } from "../ipc/contracts";
 import { systemVaultForm, vaultForm } from "../features/vault/view";
@@ -27,6 +28,7 @@ let cleanup = () => {};
 let beforeLeave = async () => true;
 let renderGeneration = 0;
 let beforeExit = async () => true;
+let handleWorkspaceMenu: ((action: string) => void) | undefined;
 let eventsInstalled = false;
 let shield: HTMLElement | undefined;
 const restoreWorkspace = () => {
@@ -127,6 +129,9 @@ function openVaultDialog(mode: "change_password" | "reset") {
     content.append(prefs);
   }
   dialog.querySelector("button")!.onclick = () => dialog.close();
+  dialog.onclick = (event) => {
+    if (event.target === dialog) dialog.close();
+  };
   dialog.onclose = () => {
     dialog.remove();
     if (returnFocus?.isConnected) returnFocus.focus();
@@ -171,10 +176,13 @@ function render() {
   cleanup = () => {};
   beforeLeave = async () => true;
   beforeExit = async () => true;
+  handleWorkspaceMenu = undefined;
   renderGeneration++;
   if (status.state !== "unlocked" && native) {
     root.innerHTML =
-      '<main class="vault-screen"><section class="vault-card"></section><footer>unny-ssh <span>Seu próximo ambiente começa aqui.</span></footer></main>';
+      '<main class="vault-screen"><section class="vault-card"></section><footer><button type="button" class="text-button" id="vault-about">UnnySSH · Sobre</button> <span>Seu próximo ambiente começa aqui.</span></footer></main>';
+    root.querySelector<HTMLButtonElement>("#vault-about")!.onclick = () =>
+      showAboutDialog(root, "about");
     const card = root.querySelector<HTMLElement>(".vault-card")!;
     if (status.state === "lock_failed") {
       failedLockForm(card);
@@ -202,9 +210,12 @@ function render() {
           if (ok) openVaultDialog("change_password");
         }),
       () => void lock(),
+      (tab?: AboutTab) => showAboutDialog(root, tab ?? "about"),
     );
     const unregister = coordinator.register(workspace);
+    handleWorkspaceMenu = workspace.handleMenuAction;
     cleanup = () => {
+      handleWorkspaceMenu = undefined;
       unregister();
       workspace();
     };
@@ -446,6 +457,24 @@ export async function start() {
     };
     if (native) {
       void listen("app-close-requested", () => void requestExit());
+      void listen<string>("menu-action", (event) => {
+        const action = event.payload;
+        if (action === "about") {
+          showAboutDialog(root, "about");
+        } else if (action === "shortcuts") {
+          showAboutDialog(root, "shortcuts");
+        } else if (action === "vault-settings") {
+          if (status.state === "unlocked") {
+            void beforeLeave().then((ok) => {
+              if (ok) openVaultDialog("change_password");
+            });
+          }
+        } else if (action === "lock-vault") {
+          if (status.state === "unlocked") void lock();
+        } else if (status.state === "unlocked") {
+          handleWorkspaceMenu?.(action);
+        }
+      });
       void getCurrentWindow().onCloseRequested((event) => {
         event.preventDefault();
         void requestExit();

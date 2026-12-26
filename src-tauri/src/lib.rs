@@ -14,43 +14,288 @@ pub fn run() {
             }
         }))
         .menu(|app| {
-            let menu = tauri::menu::Menu::default(app)?;
+            use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+
+            let app_name = &app.package_info().name;
+            let mac_accel = |key: &'static str| -> Option<&'static str> {
+                #[cfg(target_os = "macos")]
+                {
+                    Some(key)
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    let _ = key;
+                    None
+                }
+            };
+
+            let about_item = MenuItem::with_id(
+                app,
+                "menu:about",
+                format!("Sobre o {app_name}"),
+                true,
+                None::<&str>,
+            )?;
+            let shortcuts_item = MenuItem::with_id(
+                app,
+                "menu:shortcuts",
+                "Atalhos de teclado",
+                true,
+                None::<&str>,
+            )?;
+            let vault_settings_item = MenuItem::with_id(
+                app,
+                "menu:vault-settings",
+                "Configurações do cofre…",
+                true,
+                Some("CmdOrCtrl+,"),
+            )?;
+            let lock_vault_item = MenuItem::with_id(
+                app,
+                "menu:lock-vault",
+                "Bloquear cofre",
+                true,
+                Some("CmdOrCtrl+Shift+L"),
+            )?;
+            // Cocoa's predefined Quit sends terminate: directly and bypasses
+            // the runtime's ExitRequested guard. Route Cmd+Q through the UI.
+            let quit_item = MenuItem::with_id(
+                app,
+                "quit-reviewed",
+                format!("Sair do {app_name}"),
+                true,
+                Some("CmdOrCtrl+Q"),
+            )?;
+
+            let new_connection_item = MenuItem::with_id(
+                app,
+                "menu:new-connection",
+                "Nova conexão…",
+                true,
+                mac_accel("CmdOrCtrl+N"),
+            )?;
+            let switch_connection_item = MenuItem::with_id(
+                app,
+                "menu:switch-connection",
+                "Trocar conexão…",
+                true,
+                mac_accel("CmdOrCtrl+K"),
+            )?;
+            let new_terminal_item = MenuItem::with_id(
+                app,
+                "menu:new-terminal",
+                "Novo terminal",
+                true,
+                mac_accel("CmdOrCtrl+T"),
+            )?;
+            let import_profiles_item = MenuItem::with_id(
+                app,
+                "menu:import-profiles",
+                "Importar conexões JSON…",
+                true,
+                None::<&str>,
+            )?;
+            let export_profiles_item = MenuItem::with_id(
+                app,
+                "menu:export-profiles",
+                "Exportar conexões JSON…",
+                true,
+                None::<&str>,
+            )?;
+
+            let view_overview_item = MenuItem::with_id(
+                app,
+                "menu:view-overview",
+                "Início",
+                true,
+                mac_accel("CmdOrCtrl+1"),
+            )?;
+            let view_docker_item = MenuItem::with_id(
+                app,
+                "menu:view-docker",
+                "Docker",
+                true,
+                mac_accel("CmdOrCtrl+2"),
+            )?;
+            let view_monitor_item = MenuItem::with_id(
+                app,
+                "menu:view-monitor",
+                "Monitor de sistema",
+                true,
+                mac_accel("CmdOrCtrl+3"),
+            )?;
+            let view_drafts_item = MenuItem::with_id(
+                app,
+                "menu:view-drafts",
+                "Rascunhos",
+                true,
+                mac_accel("CmdOrCtrl+4"),
+            )?;
+            let toggle_sidebar_item = MenuItem::with_id(
+                app,
+                "menu:toggle-sidebar",
+                "Alternar painel lateral",
+                true,
+                mac_accel("CmdOrCtrl+B"),
+            )?;
+            let toggle_terminal_item = MenuItem::with_id(
+                app,
+                "menu:toggle-terminal",
+                "Alternar terminal",
+                true,
+                mac_accel("CmdOrCtrl+J"),
+            )?;
+            let restore_layout_item = MenuItem::with_id(
+                app,
+                "menu:restore-layout",
+                "Restaurar layout",
+                true,
+                None::<&str>,
+            )?;
+
             #[cfg(target_os = "macos")]
-            {
-                use tauri::menu::{MenuItem, PredefinedMenuItem, Submenu};
-                let app_name = &app.package_info().name;
-                // Cocoa's predefined Quit sends terminate: directly and bypasses
-                // the runtime's ExitRequested guard. Route Cmd+Q through the UI.
-                let quit = MenuItem::with_id(
-                    app,
-                    "quit-reviewed",
-                    format!("Sair do {app_name}"),
-                    true,
-                    Some("CmdOrCtrl+Q"),
-                )?;
+            let file_menu = Submenu::with_items(
+                app,
+                "Arquivo",
+                true,
+                &[
+                    &new_connection_item,
+                    &switch_connection_item,
+                    &new_terminal_item,
+                    &PredefinedMenuItem::separator(app)?,
+                    &import_profiles_item,
+                    &export_profiles_item,
+                ],
+            )?;
+
+            #[cfg(not(target_os = "macos"))]
+            let file_menu = Submenu::with_items(
+                app,
+                "Arquivo",
+                true,
+                &[
+                    &new_connection_item,
+                    &switch_connection_item,
+                    &new_terminal_item,
+                    &PredefinedMenuItem::separator(app)?,
+                    &import_profiles_item,
+                    &export_profiles_item,
+                    &PredefinedMenuItem::separator(app)?,
+                    &vault_settings_item,
+                    &lock_vault_item,
+                    &PredefinedMenuItem::separator(app)?,
+                    &quit_item,
+                ],
+            )?;
+
+            let edit_menu = Submenu::with_items(
+                app,
+                "Editar",
+                true,
+                &[
+                    &PredefinedMenuItem::undo(app, Some("Desfazer"))?,
+                    &PredefinedMenuItem::redo(app, Some("Refazer"))?,
+                    &PredefinedMenuItem::separator(app)?,
+                    &PredefinedMenuItem::cut(app, Some("Recortar"))?,
+                    &PredefinedMenuItem::copy(app, Some("Copiar"))?,
+                    &PredefinedMenuItem::paste(app, Some("Colar"))?,
+                    &PredefinedMenuItem::select_all(app, Some("Selecionar tudo"))?,
+                ],
+            )?;
+
+            let view_menu = Submenu::with_items(
+                app,
+                "Visualizar",
+                true,
+                &[
+                    &view_overview_item,
+                    &view_docker_item,
+                    &view_monitor_item,
+                    &view_drafts_item,
+                    &PredefinedMenuItem::separator(app)?,
+                    &toggle_sidebar_item,
+                    &toggle_terminal_item,
+                    &restore_layout_item,
+                    #[cfg(target_os = "macos")]
+                    &PredefinedMenuItem::separator(app)?,
+                    #[cfg(target_os = "macos")]
+                    &PredefinedMenuItem::fullscreen(app, Some("Tela cheia"))?,
+                ],
+            )?;
+
+            let window_menu = Submenu::with_items(
+                app,
+                "Janela",
+                true,
+                &[
+                    &PredefinedMenuItem::minimize(app, Some("Minimizar"))?,
+                    &PredefinedMenuItem::maximize(app, Some("Ampliar"))?,
+                    &PredefinedMenuItem::separator(app)?,
+                    &PredefinedMenuItem::close_window(app, Some("Fechar janela"))?,
+                ],
+            )?;
+
+            let help_about_item = MenuItem::with_id(
+                app,
+                "menu:about",
+                format!("Sobre o {app_name}"),
+                true,
+                None::<&str>,
+            )?;
+            let help_menu =
+                Submenu::with_items(app, "Ajuda", true, &[&help_about_item, &shortcuts_item])?;
+
+            #[cfg(target_os = "macos")]
+            let menu = {
                 let application = Submenu::with_items(
                     app,
                     app_name,
                     true,
                     &[
-                        &PredefinedMenuItem::about(app, None, None)?,
+                        &about_item,
                         &PredefinedMenuItem::separator(app)?,
-                        &PredefinedMenuItem::services(app, None)?,
+                        &vault_settings_item,
+                        &lock_vault_item,
                         &PredefinedMenuItem::separator(app)?,
-                        &PredefinedMenuItem::hide(app, None)?,
-                        &PredefinedMenuItem::hide_others(app, None)?,
+                        &PredefinedMenuItem::services(app, Some("Serviços"))?,
                         &PredefinedMenuItem::separator(app)?,
-                        &quit,
+                        &PredefinedMenuItem::hide(app, Some(&format!("Ocultar {app_name}")))?,
+                        &PredefinedMenuItem::hide_others(app, Some("Ocultar outros"))?,
+                        &PredefinedMenuItem::show_all(app, Some("Mostrar tudo"))?,
+                        &PredefinedMenuItem::separator(app)?,
+                        &quit_item,
                     ],
                 )?;
-                menu.remove_at(0)?;
-                menu.insert(&application, 0)?;
-            }
+                Menu::with_items(
+                    app,
+                    &[
+                        &application,
+                        &file_menu,
+                        &edit_menu,
+                        &view_menu,
+                        &window_menu,
+                        &help_menu,
+                    ],
+                )?
+            };
+
+            #[cfg(not(target_os = "macos"))]
+            let menu = {
+                let _ = about_item;
+                Menu::with_items(
+                    app,
+                    &[&file_menu, &edit_menu, &view_menu, &window_menu, &help_menu],
+                )?
+            };
+
             Ok(menu)
         })
         .on_menu_event(|app, event| {
-            if event.id().as_ref() == "quit-reviewed" {
+            let id = event.id().as_ref();
+            if id == "quit-reviewed" {
                 let _ = app.emit_to("main", "app-close-requested", ());
+            } else if let Some(action) = id.strip_prefix("menu:") {
+                let _ = app.emit_to("main", "menu-action", action);
             }
         })
         .plugin(tauri_plugin_dialog::init())
@@ -186,6 +431,7 @@ pub fn run() {
             commands::connections::session_close,
             commands::connections::terminal_open,
             commands::connections::terminal_action,
+            commands::app_info,
             commands::reset_challenge,
             commands::vault_action,
             commands::domain_probe,

@@ -8,6 +8,7 @@ import { Popup } from "../ui/popup";
 import { ToastCenter } from "../ui/toast";
 import { DockerPanel } from "../features/docker/view";
 import { MonitorPanel } from "../features/monitor/view";
+import { showAboutDialog, type AboutTab } from "../features/about/dialog";
 import {
   draftsList,
   draftRemove,
@@ -43,6 +44,7 @@ export function mountWorkspace(
   generation: number,
   onVault: () => void,
   onLock: () => void,
+  onAbout?: (tab?: AboutTab) => void,
 ) {
   let alive = true,
     profiles: Profile[] = [],
@@ -59,13 +61,13 @@ export function mountWorkspace(
   const mod = isMac ? "Cmd" : "Ctrl";
   root.innerHTML = `<div class="workspace live-workspace">
     <header class="topbar" data-tauri-drag-region><div class="connection-picker"><button id="connection-switcher" class="connection-switcher" aria-haspopup="menu" aria-expanded="false" aria-controls="connection-popover">${brand("mark", true)}<span id="active-name">Conexões</span></button><div id="connection-popover" role="menu" aria-label="Selecionar conexão" hidden></div></div><span class="server-badge" id="active-address" data-tauri-drag-region></span><label class="idle-setting" title="Bloquear após inatividade">${icon("lock")}<select id="lock-minutes" aria-label="Minutos de inatividade"><option>1</option><option>5</option><option>15</option><option>30</option><option>60</option><option>120</option><option>240</option></select><span>min</span></label><button id="vault-menu" title="Configurações do cofre e bloqueio" aria-label="Configurações do cofre">${icon("settings")}</button><button id="lock" title="Bloquear cofre (${mod}+Shift+L)">${icon("lock")}<span>Bloquear</span></button></header>
-    <nav class="rail" aria-label="Ferramentas"><button id="connections-tool" aria-label="Mostrar ou ocultar conexões" title="Conexões (${mod}+B)" aria-pressed="true">${icon("folder")}</button><button id="overview-tool" aria-label="Visão geral" title="Visão geral" aria-pressed="true">${icon("home")}</button><button id="docker-tool" aria-label="Docker" title="Docker" aria-pressed="false">${icon("docker")}</button><button id="monitor-tool" aria-label="Monitor de sistema" title="Monitor de sistema" aria-pressed="false">${icon("monitor")}</button><div class="rail-bottom"><button id="terminal-tool" aria-label="Mostrar ou ocultar terminal" title="Terminal (${mod}+J)" aria-pressed="true">${icon("terminal")}</button><button id="restore" aria-label="Restaurar layout" title="Restaurar layout">${icon("restore")}</button></div></nav>
-    <aside class="sidebar island" aria-label="Conexões e arquivos"><section id="connections-panel" class="side-panel"><div class="panel-heading"><h2>Conexões</h2><span class="count" id="profile-count">0</span><button id="show-files" aria-label="Voltar aos arquivos" title="Voltar aos arquivos">${icon("folder")}</button><button id="new-profile" aria-label="Nova conexão" title="Nova conexão">${icon("plus")}</button></div><label class="search">${icon("search")}<input id="search" placeholder="Pesquisar conexões" aria-label="Pesquisar conexões"></label><div class="profile-backup-actions"><button id="import-profiles">${icon("upload")}Importar JSON</button><button id="export-profiles">${icon("download")}Exportar JSON</button></div><div id="connection-list" role="group" aria-label="Conexões salvas"></div><p id="profiles-empty" class="empty" role="status">Carregando conexões…</p></section><section id="files-panel" class="side-panel" hidden><div class="files-heading"><h2>Arquivos</h2><span class="context-label" id="files-context">Sem sessão</span><button id="show-connections" aria-label="Mostrar conexões salvas" title="Conexões salvas">${icon("connection")}</button></div><div id="file-browser"></div></section></aside>
+    <nav class="rail" aria-label="Ferramentas"><button id="connections-tool" aria-label="Mostrar ou ocultar conexões" title="Conexões (${mod}+B)" aria-pressed="true">${icon("folder")}</button><button id="overview-tool" aria-label="Visão geral" title="Início (${mod}+1)" aria-pressed="true">${icon("home")}</button><button id="docker-tool" aria-label="Docker" title="Docker (${mod}+2)" aria-pressed="false">${icon("docker")}</button><button id="monitor-tool" aria-label="Monitor de sistema" title="Monitor de sistema (${mod}+3)" aria-pressed="false">${icon("monitor")}</button><div class="rail-bottom"><button id="terminal-tool" aria-label="Mostrar ou ocultar terminal" title="Terminal (${mod}+J)" aria-pressed="true">${icon("terminal")}</button><button id="restore" aria-label="Restaurar layout" title="Restaurar layout">${icon("restore")}</button></div></nav>
+    <aside class="sidebar island" aria-label="Conexões e arquivos"><section id="connections-panel" class="side-panel"><div class="panel-heading"><h2>Conexões</h2><span class="count" id="profile-count">0</span><button id="show-files" aria-label="Voltar aos arquivos" title="Voltar aos arquivos">${icon("folder")}</button><button id="new-profile" aria-label="Nova conexão" title="Nova conexão (${mod}+N)">${icon("plus")}</button></div><label class="search">${icon("search")}<input id="search" placeholder="Pesquisar conexões" aria-label="Pesquisar conexões"></label><div class="profile-backup-actions"><button id="import-profiles">${icon("upload")}Importar JSON</button><button id="export-profiles">${icon("download")}Exportar JSON</button></div><div id="connection-list" role="group" aria-label="Conexões salvas"></div><p id="profiles-empty" class="empty" role="status">Carregando conexões…</p></section><section id="files-panel" class="side-panel" hidden><div class="files-heading"><h2>Arquivos</h2><span class="context-label" id="files-context">Sem sessão</span><button id="show-connections" aria-label="Mostrar conexões salvas" title="Conexões salvas">${icon("connection")}</button></div><div id="file-browser"></div></section></aside>
     <div id="sidebar-divider" class="divider vertical" role="separator" tabindex="0" aria-label="Largura do painel lateral" aria-orientation="vertical" aria-valuemin="190" aria-valuemax="420"></div>
-    <main class="center"><section class="editor-island island" aria-label="Área de trabalho"><div class="editor-tabs"><div id="document-tabs"></div><div class="workspace-tools"><button id="drafts-tab">Rascunhos</button></div><span class="context-label" id="editor-context" hidden>Sem sessão</span></div><div class="session-overview" id="overview"><div class="welcome-brand">${brand("compact")}</div><h1 id="session-title">Abra uma conexão.</h1><p class="muted" id="session-detail">Cadastre um servidor e abra uma sessão SSH para trabalhar no terminal.</p><p id="session-error" role="alert"></p><div class="overview-actions"><button class="primary" id="connect-selected">Nova conexão</button><button id="disconnect" disabled>Desconectar</button><button id="close-session" hidden>Fechar sessão</button></div></div><div id="documents-view" hidden><div id="document-editor"></div></div><div id="transfer-panel" hidden></div><div id="drafts-view" class="session-overview" hidden><p class="eyebrow">TRABALHO PROTEGIDO</p><h1>Rascunhos recuperáveis.</h1><p class="muted">Conecte o perfil original para recuperar em uma aba. Nada é gravado no servidor automaticamente.</p><div id="draft-list"></div></div><div id="docker-view" class="docker-live" hidden></div><div id="monitor-view" class="monitor-live" hidden></div></section></main>
+    <main class="center"><section class="editor-island island" aria-label="Área de trabalho"><div class="editor-tabs"><div id="document-tabs"></div><div class="workspace-tools"><button id="drafts-tab">Rascunhos</button></div><span class="context-label" id="editor-context" hidden>Sem sessão</span></div><div class="session-overview" id="overview"><div class="welcome-brand">${brand("compact")}</div><h1 id="session-title">Abra uma conexão.</h1><p class="muted" id="session-detail">Cadastre um servidor e abra uma sessão SSH para trabalhar no terminal.</p><p id="session-error" role="alert"></p><div class="overview-actions"><button class="primary" id="connect-selected">Nova conexão</button><button id="disconnect" disabled>Desconectar</button><button id="close-session" hidden>Fechar sessão</button></div><div class="overview-quick-actions" id="overview-quick-actions" hidden><button type="button" id="quick-terminal">${icon("terminal")}<span><strong>Terminal</strong><small>Abrir nova aba PTY</small></span></button><button type="button" id="quick-docker">${icon("docker")}<span><strong>Docker</strong><small>Containers e Compose</small></span></button><button type="button" id="quick-monitor">${icon("monitor")}<span><strong>Monitor de sistema</strong><small>CPU, RAM e discos</small></span></button><button type="button" id="quick-shortcuts">${icon("info")}<span><strong>Sobre e atalhos</strong><small>Detalhes do UnnySSH</small></span></button></div></div><div id="documents-view" hidden><div id="document-editor"></div></div><div id="transfer-panel" hidden></div><div id="drafts-view" class="session-overview" hidden><p class="eyebrow">TRABALHO PROTEGIDO</p><h1>Rascunhos recuperáveis.</h1><p class="muted">Conecte o perfil original para recuperar em uma aba. Nada é gravado no servidor automaticamente.</p><div id="draft-list"></div></div><div id="docker-view" class="docker-live" hidden></div><div id="monitor-view" class="monitor-live" hidden></div></section></main>
     <div id="terminal-divider" class="divider horizontal" role="separator" tabindex="0" aria-label="Altura do terminal" aria-orientation="horizontal" aria-valuemin="140" aria-valuemax="460"></div>
     <section class="terminal-island island" aria-label="Terminal"><div class="panel-heading"><h2>Terminal <span class="muted" id="terminal-context">/ sem sessão</span></h2><div class="terminal-actions"><button id="new-terminal" disabled>+ Terminal</button><button id="copy-terminal" title="Copiar seleção (${isMac ? "Cmd+C" : "Ctrl+Shift+C"})" disabled>Copiar</button><button id="paste-terminal" title="Colar no servidor ativo (${mod}+V)" disabled>Colar</button><button id="interrupt-terminal" title="Enviar Ctrl+C ao servidor ativo" disabled>Ctrl+C</button><button id="hide-terminal" aria-label="Recolher terminal" title="Recolher terminal (${mod}+J)">−</button></div></div><div id="terminal-tabs" class="terminal-tabs" role="group" aria-label="Abas de terminal"></div><div id="terminal-surface" class="terminal-surface terminal-empty"></div></section>
-    <footer class="statusbar"><span id="session-status">Sem conexão SSH</span><button type="button" id="notice" class="status-notice" role="status" title="Cofre local protegido">Cofre local protegido</button><span>SSH / UTF-8 / unny-ssh</span></footer></div>
+    <footer class="statusbar"><span id="session-status">Sem conexão SSH</span><button type="button" id="notice" class="status-notice" role="status" title="Cofre local protegido">Cofre local protegido</button><button type="button" id="about-button" class="status-about" title="Sobre o UnnySSH e atalhos">SSH / UTF-8 / UnnySSH</button></footer></div>
     <div id="profile-menu" class="profile-context-menu" role="menu" aria-label="Ações da conexão" hidden>
       <button type="button" role="menuitem" data-profile-action="connect">${icon("connection")}Conectar</button>
       <button type="button" role="menuitem" data-profile-action="details">${icon("info")}Ver detalhes</button>
@@ -417,6 +419,11 @@ export function mountWorkspace(
     Object.assign(layout, defaults);
     apply();
   };
+  const openAbout = (tab: AboutTab = "about") => {
+    if (onAbout) onAbout(tab);
+    else showAboutDialog(root, tab, copyText, report);
+  };
+  element<HTMLButtonElement>("#about-button").onclick = () => openAbout("about");
   element<HTMLButtonElement>("#vault-menu").onclick = onVault;
   element<HTMLButtonElement>("#lock").onclick = onLock;
   const refreshProfiles = async () => {
@@ -690,6 +697,7 @@ export function mountWorkspace(
     closeButton.disabled = !session;
     element<HTMLButtonElement>("#new-terminal").disabled =
       session?.state !== "connected" || !pool;
+    element("#overview-quick-actions").hidden = session?.state !== "connected";
     updateRail();
     pool?.show(active);
   }
@@ -704,8 +712,25 @@ export function mountWorkspace(
     if (active) closeSession(active);
   };
   element<HTMLButtonElement>("#new-terminal").onclick = () => {
-    if (active && pool) void pool.open(active);
+    if (active && pool) {
+      layout.terminalHidden = false;
+      apply();
+      void pool.open(active);
+    }
   };
+  element<HTMLButtonElement>("#quick-terminal").onclick = () => {
+    if (active && pool && current()?.state === "connected") {
+      layout.terminalHidden = false;
+      apply();
+      void pool.open(active);
+    } else {
+      report("Conecte uma sessão SSH para abrir um terminal.");
+    }
+  };
+  element<HTMLButtonElement>("#quick-docker").onclick = () => view("docker");
+  element<HTMLButtonElement>("#quick-monitor").onclick = () => view("monitor");
+  element<HTMLButtonElement>("#quick-shortcuts").onclick = () =>
+    openAbout("about");
   element<HTMLButtonElement>("#copy-terminal").onclick = () => pool?.copy();
   element<HTMLButtonElement>("#paste-terminal").onclick = () =>
     void pool?.paste();
@@ -840,6 +865,62 @@ export function mountWorkspace(
   void invoke(refreshProfiles);
   void poll();
   const timer = setInterval(() => void poll(), 1000);
+  const handleMenuAction = (action: string) => {
+    if (!alive) return;
+    const hasOpenModal = !!root.querySelector("dialog[open]");
+    switch (action) {
+      case "about":
+        openAbout("about");
+        break;
+      case "shortcuts":
+        openAbout("shortcuts");
+        break;
+      case "new-connection":
+        if (!hasOpenModal) newProfile();
+        break;
+      case "switch-connection":
+        if (!hasOpenModal)
+          element<HTMLButtonElement>("#connection-switcher").click();
+        break;
+      case "new-terminal":
+        if (active && pool && current()?.state === "connected") {
+          layout.terminalHidden = false;
+          apply();
+          void pool.open(active);
+        } else {
+          report("Conecte uma sessão SSH para abrir um terminal.");
+        }
+        break;
+      case "import-profiles":
+        void transferProfiles("import");
+        break;
+      case "export-profiles":
+        void transferProfiles("export");
+        break;
+      case "view-overview":
+        view("overview");
+        break;
+      case "view-docker":
+        view("docker");
+        break;
+      case "view-monitor":
+        view("monitor");
+        break;
+      case "view-drafts":
+        view("drafts");
+        break;
+      case "toggle-sidebar":
+        toggleSide();
+        break;
+      case "toggle-terminal":
+        toggleTerminal();
+        break;
+      case "restore-layout":
+        Object.assign(layout, defaults);
+        apply();
+        break;
+    }
+  };
   const shortcut = (event: KeyboardEvent) => {
     if (
       !event.metaKey &&
@@ -849,6 +930,7 @@ export function mountWorkspace(
       return;
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey)
       return;
+    const hasOpenModal = !!root.querySelector("dialog[open]");
     const key = event.key.toLowerCase();
     if (key === "b") {
       event.preventDefault();
@@ -856,9 +938,30 @@ export function mountWorkspace(
     } else if (key === "j") {
       event.preventDefault();
       toggleTerminal();
-    } else if (key === "k" && !root.querySelector("dialog[open]")) {
+    } else if (key === "k" && !hasOpenModal) {
       event.preventDefault();
       element<HTMLButtonElement>("#connection-switcher").click();
+    } else if (key === "n" && !hasOpenModal) {
+      event.preventDefault();
+      newProfile();
+    } else if (key === "t" && !hasOpenModal) {
+      event.preventDefault();
+      handleMenuAction("new-terminal");
+    } else if (key === "," && !hasOpenModal) {
+      event.preventDefault();
+      onVault();
+    } else if (key === "1" && !hasOpenModal) {
+      event.preventDefault();
+      view("overview");
+    } else if (key === "2" && !hasOpenModal) {
+      event.preventDefault();
+      view("docker");
+    } else if (key === "3" && !hasOpenModal) {
+      event.preventDefault();
+      view("monitor");
+    } else if (key === "4" && !hasOpenModal) {
+      event.preventDefault();
+      view("drafts");
     }
   };
   window.addEventListener("keydown", shortcut);
@@ -889,6 +992,7 @@ export function mountWorkspace(
   return Object.assign(dispose, {
     beforeLeave: () => guard(),
     beforeExit: () => guard(undefined, true),
+    handleMenuAction,
     capture: async () => {
       await editorReady;
       return editor?.capture() ?? [];

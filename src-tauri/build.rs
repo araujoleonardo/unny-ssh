@@ -27,6 +27,8 @@ fn main() {
             "compose_status",
             "compose_prepare",
             "compose_apply",
+            "monitor_snapshot",
+            "app_info",
             "workspace_lock",
             "workspace_recover",
             "drafts_list",

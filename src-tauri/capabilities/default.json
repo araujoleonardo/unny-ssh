@@ -63,6 +63,8 @@
     "allow-compose-apply",
     "allow-draft-read",
     "allow-profiles-import",
-    "allow-profiles-export"
+    "allow-profiles-export",
+    "allow-monitor-snapshot",
+    "allow-app-info"
   ]
 }
