@@ -1,13 +1,15 @@
 # unny-ssh
 
 Aplicativo desktop com Tauri 2, Rust e TypeScript/Vite para reunir conexões SSH,
-arquivos, terminal e Docker em um ambiente de trabalho.
+arquivos, terminal, Docker e monitor de sistema em um único ambiente de trabalho.
 O aplicativo instalado aparece nos menus do sistema como **UnnySSH**.
 
 A entrega atual inclui cofre criptografado, cadastro de conexões, sessões SSH reais
 por senha/chave/Agent, terminais PTY com abas, explorador SFTP, editor remoto e
-transferências com ZIP, rascunhos recuperáveis, Docker e projetos Compose. A prévia web mantém ambientes
-simulados identificados; conexões reais funcionam no aplicativo desktop.
+transferências com ZIP, rascunhos recuperáveis, Docker/Compose, monitor de sistema
+(CPU, RAM e armazenamento), menus nativos e tela de detalhes do projeto (**Sobre o UnnySSH**).
+A prévia web mantém ambientes simulados identificados; conexões reais funcionam no
+aplicativo desktop.
 
 
 ## Desenvolvimento
@@ -87,9 +89,12 @@ Arraste os divisores ou use suas setas de teclado para redimensionar os painéis
 terminal; **Restaurar layout** recupera as dimensões iniciais. Só preferências de
 layout e tempo de inatividade são gravadas fora do cofre.
 
-- macOS: `Cmd+B` alterna a lateral, `Cmd+J` alterna o terminal, `Cmd+K` abre o
-  seletor de conexões e `Cmd+Shift+L` bloqueia.
-- Windows/Linux: `Ctrl+B`, `Ctrl+J`, `Ctrl+K` e `Ctrl+Shift+L`, respectivamente.
+- macOS: `Cmd+K` abre o seletor de conexões, `Cmd+N` cria nova conexão, `Cmd+T`
+  abre um novo terminal, `Cmd+1..4` alterna entre Início, Docker, Monitor de
+  sistema e Rascunhos, `Cmd+B` alterna a lateral, `Cmd+J` alterna o terminal,
+  `Cmd+,` abre as configurações do cofre e `Cmd+Shift+L` bloqueia.
+- Windows/Linux: mesmos atalhos usando `Ctrl` no lugar de `Cmd` (com teclas
+  `Ctrl` preservadas quando o foco está dentro do terminal).
 
 ## Conexões SSH e terminal
 
@@ -135,10 +140,8 @@ npm run tauri build
 
 A CI em `.github/workflows/ci-release.yml` executa os testes de frontend/Rust e
 gerencia tags e releases via Release Please. O empacotamento nativo (`npm run tauri build`)
-é executado localmente conforme necessário.
-Consulte [as evidências e limitações](docs/20261113233733-prd-unny-ssh/validation-1-3.md)
-das tasks 1–3, [as evidências das tasks 4–6](docs/20261113233733-prd-unny-ssh/validation-4-6.md)
-e [o estado das tasks](docs/20261113233733-prd-unny-ssh/state.md).
+é executado localmente conforme necessário. Mais detalhes sobre a documentação
+técnica estão em [docs/README.md](docs/README.md).
 
 O frontend fica em `src/app`, `src/features` e `src/ipc`; os comandos, serviços e
 adaptadores ficam em `src-tauri/src`. Os ambientes descartáveis estão descritos em
@@ -180,8 +183,6 @@ Teste descartável de SFTP/arquivos/transferências no macOS ou Linux:
 bash tests/fixtures/ssh/run-native.sh --files
 ```
 
-[Evidências e limitações das tasks 7–9](docs/20261113233733-prd-unny-ssh/validation-7-9.md).
-
 ## Docker e Compose
 
 Abra **Docker** em uma sessão SSH conectada. Containers, imagens e volumes têm
@@ -213,32 +214,61 @@ servidor podem permanecer; confira o estado antes de tentar novamente. Não há
 reconexão, replay nem rollback automáticos. Histórico de saída Docker é limitado
 a 256 KiB por operação e não é persistido no disco.
 
-[Fixture Docker/Compose isolada](tests/fixtures/docker/README.md) e
-[evidências das tasks 10–12](docs/20261113233733-prd-unny-ssh/validation-10-12.md).
+Consulte a [fixture Docker/Compose isolada](tests/fixtures/docker/README.md).
+
+## Monitor de sistema
+
+Abra **Monitor de sistema** na barra lateral (ou com `Cmd/Ctrl+3`) em uma sessão
+SSH conectada para acompanhar os recursos do servidor remoto sem usar `sudo`.
+A coleta é somente leitura e exibe quatro seções no painel central:
+
+- **Visão geral**: hostname, SO/kernel, tempo ativo (*uptime*), carga média e
+  resumo de CPU, memória RAM e armazenamento.
+- **CPU**: uso total, distribuição (usuário, sistema, I/O wait), núcleos, modelo,
+  *load average* (1m/5m/15m) e histórico recente (sparkline).
+- **Memória RAM**: total, em uso, disponível, livre, cache/buffers, uso de Swap e
+  histórico recente.
+- **Armazenamento**: capacidade total agregada (sem duplicar *bind mounts*) e
+  lista filtrável de partições e pontos de montagem físicos.
+
+A atualização automática pode ser ajustada entre **Manual**, **3s**, **5s** e
+**10s** e é pausada automaticamente ao sair da tela do monitor ou desconectar a sessão.
 
 ## Navegação do workspace
 
-O seletor na barra superior reúne conexões salvas e sessões abertas. Sem sessões,
-as conexões aparecem na lateral. Ao conectar, a lateral mostra a árvore remota;
-use o botão direito em uma pasta para **Abrir no terminal**, criar, baixar,
-renomear ou excluir entradas. A exclusão pede confirmação e pastas precisam estar
-vazias. O terminal ocupa a faixa inferior e pode ser redimensionado ou recolhido.
+O seletor na barra superior reúne conexões salvas e sessões abertas. A barra
+lateral esquerda dá acesso a **Conexões/Arquivos**, **Início**, **Docker**,
+**Monitor de sistema**, **Terminal** e **Restaurar layout**; a barra superior da
+área de trabalho mantém apenas **Rascunhos**. Sem sessões, as conexões aparecem
+na lateral. Ao conectar, o **Início** exibe ações rápidas (Terminal, Docker,
+Monitor de sistema e Sobre/Atalhos) e a lateral mostra a árvore remota; use o
+botão direito em uma pasta para **Abrir no terminal**, criar, baixar, renomear
+ou excluir entradas. A exclusão pede confirmação e pastas precisam estar vazias.
+O terminal ocupa a faixa inferior e pode ser redimensionado ou recolhido.
+
+Os menus nativos (**UnnySSH**, **Arquivo**, **Editar**, **Visualizar**, **Janela**
+e **Ajuda**) e o botão **UnnySSH** na barra de status permitem acionar as principais
+operações e abrir a tela **Sobre o UnnySSH**, com detalhes do projeto, informações
+de ambiente e guia de atalhos de teclado.
 
 [Layout, navegação e evidências de validação](docs/workspace-layout.md).
 
-## Instalador macOS
+## Versionamento, releases e empacotamento local
 
-O GitHub Actions gera um DMG para Apple Silicon (ARM64) e o anexa à release.
-O aplicativo no DMG usa assinatura ad hoc e o pacote não é notarizado.
-Para gerar o DMG localmente, use `npm run package:macos:local`. Consulte a
-[documentação do instalador macOS](docs/macos-release.md).
+O workflow unificado em [ci-release.yml](.github/workflows/ci-release.yml) executa
+os testes do frontend e do backend Rust em `ubuntu-latest`. Na branch `master`,
+após os testes passarem, o Release Please calcula a próxima versão pelos commits,
+atualiza os manifestos (`package.json`, `package-lock.json`, `tauri.conf.json`,
+`Cargo.toml` e `Cargo.lock`) e, ao mesclar o PR de versão, cria a tag `vX.Y.Z` e
+publica a release no GitHub.
 
-## Instalador Windows
+Os instaladores nativos não são gerados na CI e podem ser compilados localmente:
 
-O GitHub Actions calcula a próxima versão pelos commits em `master`. Ao mesclar
-o PR de versionamento, o instalador Windows x64 e o DMG para Apple Silicon são
-gerados e publicados na mesma release.
-Consulte [as regras de versão e publicação](docs/windows-release.md).
+- **macOS (Apple Silicon / ARM64)**: execute `npm run package:macos:local` para
+  gerar o DMG (assinatura ad hoc, não notarizado). Consulte a
+  [documentação do instalador macOS](docs/macos-release.md).
+- **Windows / Linux**: execute `npm run tauri build` na plataforma de destino.
+  Consulte também [as notas de build Windows](docs/windows-release.md).
 
 ## Importação e exportação de conexões
 
